@@ -1,8 +1,8 @@
 # Persona 3 Reload for Android, with a dual-screen mod
 
-An unofficial Android port of the Switch 2 version of Persona 3 Reload, made for the **AYN Thor**. It runs the game's own code natively with a Vulkan renderer, and turns the bottom screen into a touch companion styled like the game's own menus. The goal is 60 fps.
+An unofficial Android port of the Switch 2 version of Persona 3 Reload, made for Android and the **AYN Thor**. It runs the game's own code natively with a Vulkan renderer, and turns the bottom screen into a touch companion styled like the game's own menus. The goal is 60 fps.
 
-> **Work in progress: not playable yet, and no download yet.** The app builds, but the full game has not run on a device. The source and APK will be posted here once it does.
+> **Work in progress** 
 
 ## The second screen
 
@@ -20,9 +20,9 @@ An unofficial Android port of the Switch 2 version of Persona 3 Reload, made for
 
 ## What you need
 
-- An AYN Thor, or another Android 11+ device with a Snapdragon 8 Gen 2 class chip and Vulkan 1.3 (only the Thor is targeted; the companion needs a second screen)
+- An AYN Thor, or another Android 11+ device (the Thor is targeted; playable on single screen handhelds as well. the companion needs a second screen)
 - Your own dump of the Switch 2 version of Persona 3 Reload, update `v262144`
-- A PC to prepare the game files, and about 25 GB free on the device
+
 
 ## Install
 
