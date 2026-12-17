@@ -21,25 +21,20 @@ An unofficial Android port of the Switch 2 version of Persona 3 Reload, made for
 ## What you need
 
 - An AYN Thor, or another Android 11+ device (the Thor is targeted; playable on single screen handhelds as well. the companion needs a second screen)
-- Your own dump of the Switch 2 version of Persona 3 Reload, update `v262144`
+- Your own dump of the Switch 2 version of Persona 3 Reload as a `.nup` file (about 23 GB), with update `v262144`
+- About 2 GB of extra free space. No PC is needed to set up the game
 
 
 ## Install
 
 *These steps are for the first release.*
 
-1. Install the APK and open it once, so it creates its folder. Then close it.
-2. On your PC, use the included tools to make these files from your dump:
+1. Put your `.nup` file anywhere on the device.
+2. Install the APK and open it.
+3. Tap **Choose .nup** and pick your file. The app prepares everything else from it, including the second screen's art.
+4. Press **Play**.
 
-   | File | What it is |
-   |---|---|
-   | `RomFS.img` | Game data (about 23 GB) |
-   | `mod/` | Converted game code |
-   | `gpu/shaders.vks` | Converted shaders |
-   | `companion.pack` | Second-screen art (optional; without it the bottom screen is off) |
-
-3. Copy them over USB to `Android/data/com.nxnative.p3r/files/`.
-4. Open the app. It lists anything that is missing. When everything is there, press **Play**.
+The game is read straight from your `.nup`, so keep the file on the device. Nothing is unpacked into a second copy.
 
 Uninstalling the app deletes your saves, so back up the `save` folder first.
 
