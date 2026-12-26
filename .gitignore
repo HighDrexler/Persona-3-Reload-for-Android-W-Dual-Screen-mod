@@ -1,0 +1,11 @@
+/out/
+/dm/android/gen/
+__pycache__/
+obj/
+bin/
+*.apk
+*.keystore
+*.keys
+*.nup
+*.pack
+log*.txt

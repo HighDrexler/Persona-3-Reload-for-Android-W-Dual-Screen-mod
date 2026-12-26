@@ -1,0 +1,189 @@
+// A picture halfway between two presents (fgen.inc, DM_FRAMEGEN), after the project's Metal version (../gfx/msl/fgwarp.metal, ../gfx/nvn/nvn_fg.inc). One source, eight steps (STEP):
+//   0, 1  the brightness of a present at a quarter of its size, then halved four times
+//   2, 3  how far each spot moved, coarse to fine: the best match in the older picture; a 3 x 3 median over the coarsest and the finest
+//   4, 5  how good the matches are, and the mean motion of all of them; what stands still over a moving picture (menus, numbers) gets no motion
+//   6     for each tile of the picture: which of a few motions near it fits the full-size pictures best
+//   7     each pixel from both pictures along that motion; fine detail from the newer one
+// LEAN=1 is what a phone gets: four texels in one read (textureGather) for the search, fewer candidates and samples in 6 and 7, and a pixel looks at its neighbours' motions only where they differ. LEAN=0: as the Metal
+// version has it, to compare with (fgtest.py). New in both: two pictures that have nothing to do with each other (a cut) are not mixed
+#version 450
+#ifndef LEAN
+#define LEAN 1
+#endif
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform sampler2D t0;
+layout(set = 0, binding = 1) uniform sampler2D t1;
+layout(set = 0, binding = 2) uniform sampler2D t2;
+layout(set = 0, binding = 3) uniform sampler2D t3;
+#if STEP < 2 || STEP == 4
+layout(set = 0, binding = 4, r16f) uniform writeonly image2D dst;
+#elif STEP == 6
+layout(set = 0, binding = 4, rgba16f) uniform writeonly image2D dst;
+#elif STEP == 7
+layout(set = 0, binding = 4, rgba8) uniform writeonly image2D dst;
+#else
+layout(set = 0, binding = 4, rg16f) uniform writeonly image2D dst;
+#endif
+layout(set = 0, binding = 5) buffer Stat { int gx, gy, bad, seen, res, r0, r1, r2; } st;   // gx, gy: the sum of all motions, 16ths; bad: matches that are none, 16ths, of those seen; res: what is left of the difference, 4096ths
+layout(push_constant) uniform P { int R, coarse, sub, pad; float lambda, zbias; } p;
+float lum(vec4 c) { return dot(c.rgb, vec3(0.299, 0.587, 0.114)); }
+ivec2 lim;
+float px(sampler2D t, ivec2 q) { return texelFetch(t, clamp(q, ivec2(0), lim), 0).r; }
+float sad(ivec2 q, ivec2 d, int r) { float c = 0; for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) c += abs(px(t0, q + ivec2(x, y)) - px(t1, q + d + ivec2(x, y))); return c; }
+
+#if STEP == 0
+void main() {
+    ivec2 g = ivec2(gl_GlobalInvocationID.xy), sz = imageSize(dst); if (any(greaterThanEqual(g, sz))) return;
+    vec2 uv = (vec2(g) + 0.5) / vec2(sz), o = 0.25 / vec2(sz);
+    vec3 c = textureLod(t0, uv + vec2(-o.x, -o.y), 0).rgb + textureLod(t0, uv + vec2(o.x, -o.y), 0).rgb + textureLod(t0, uv + vec2(-o.x, o.y), 0).rgb + textureLod(t0, uv + vec2(o.x, o.y), 0).rgb;
+    imageStore(dst, g, vec4(dot(c * 0.25, vec3(0.299, 0.587, 0.114)), 0, 0, 0));
+}
+#elif STEP == 1
+void main() {   // six binomial weights each way, in nine reads
+    ivec2 g = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(g, imageSize(dst)))) return;
+    vec2 inv = 1.0 / vec2(textureSize(t0, 0)), uv = (vec2(g) * 2.0 + 1.0) * inv, o = (5.0 / 3.0) * inv; const float w0 = 3.0 / 16.0, w1 = 10.0 / 16.0; float v = 0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) v += (x == 0 ? w1 : w0) * (y == 0 ? w1 : w0) * textureLod(t0, uv + vec2(x, y) * o, 0).r;
+    imageStore(dst, g, vec4(v, 0, 0, 0));
+}
+#elif STEP == 2
+float sadf(ivec2 q, vec2 d, int r, vec2 inv) { float c = 0; for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) c += abs(px(t0, q + ivec2(x, y)) - textureLod(t1, (vec2(q + ivec2(x, y)) + d + 0.5) * inv, 0).r); return c; }
+#if LEAN
+float C[9], W[64];   // the spot in the newer picture; 8 x 8 of the older one
+void near9(ivec2 q, vec2 inv) { for (int i = 0; i < 9; i++) C[i] = px(t0, q + ivec2(i % 3 - 1, i / 3 - 1)); }
+float at9(ivec2 q, vec2 inv) {   // the older picture's 3 x 3 around q, from four reads
+    vec2 b = vec2(q) * inv; vec4 a = textureGather(t1, b), c = textureGather(t1, b + vec2(2, 0) * inv), d = textureGather(t1, b + vec2(0, 2) * inv), e = textureGather(t1, b + vec2(2, 2) * inv);   // w z / x y: the texels -1 and 0, then 1 and 2
+    return abs(C[0] - a.w) + abs(C[1] - a.z) + abs(C[2] - c.w) + abs(C[3] - a.x) + abs(C[4] - a.y) + abs(C[5] - c.x) + abs(C[6] - d.w) + abs(C[7] - d.z) + abs(C[8] - e.w);
+}
+float win(int x, int y) { float c = 0; int o = (y + 2) * 8 + x + 2; for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) c += abs(C[j * 3 + i] - W[o + j * 8 + i]); return c; }   // the match x, y from the middle of the window, -2 to 2 (its own texels -1 to 1 further)
+#endif
+void main() {
+    ivec2 sz = textureSize(t0, 0), q = ivec2(gl_GlobalInvocationID.xy); lim = sz - 1; if (any(greaterThan(q, lim))) return; vec2 inv = 1.0 / vec2(sz);
+    if (p.coarse == 0) {   // the coarsest: every half texel, so a slow move across a slanted edge is seen as it is and does not slide along it
+        vec2 best = vec2(0); float bc = 1e30; int R2 = p.R * 2;
+#if LEAN
+        near9(q, inv);
+#endif
+        for (int y = -R2; y <= R2; y++) for (int x = -R2; x <= R2; x++) { vec2 d = vec2(x, y) * 0.5; float c = sadf(q, d, 1, inv) + p.zbias * length(d); if (c < bc) { bc = c; best = d; } }
+        imageStore(dst, q, vec4(best, 0, 0)); return;
+    }
+    vec2 base = vec2(0); ivec2 cl = textureSize(t2, 0) - 1, cq = q / 2;
+#if LEAN
+    near9(q, inv); float bc = at9(q, inv); ivec2 s = ivec2(q.x % 2 * 2 - 1, q.y % 2 * 2 - 1), had = ivec2(0);   // the four coarse ones nearest to it
+    for (int i = 0; i < 5; i++) { ivec2 o = i == 0 ? ivec2(0) : i == 4 ? s * ivec2(-1, -1) : ivec2(i & 1, i >> 1) * s; vec2 v = texelFetch(t2, clamp(cq + o, ivec2(0), cl), 0).xy * 2.0; ivec2 r = ivec2(roundEven(v)); if (r == had) continue; had = r; float c = at9(q + r, inv) + p.zbias * length(v); if (c < bc) { bc = c; base = v; } }
+    ivec2 b0 = ivec2(roundEven(base)), best = b0; vec2 o = vec2(q + b0) * inv;
+    for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { vec4 a = textureGather(t1, o + vec2(i * 2 - 2, j * 2 - 2) * inv); int k = j * 16 + i * 2; W[k] = a.w; W[k + 1] = a.z; W[k + 8] = a.x; W[k + 9] = a.y; }   // the texels -3 to 4 each way
+    float bestc = 1e30; ivec2 bx = ivec2(0); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 d = b0 + ivec2(x, y); float c = win(x, y) + p.lambda * length(vec2(x, y)) + p.zbias * length(vec2(d)); if (c < bestc) { bestc = c; bx = ivec2(x, y); } }
+    vec2 v = vec2(b0 + bx);
+    if (p.sub != 0) { float c0 = win(bx.x, bx.y), l = win(bx.x - 1, bx.y), r = win(bx.x + 1, bx.y), u = win(bx.x, bx.y - 1), d = win(bx.x, bx.y + 1), dx = l - 2.0 * c0 + r, dy = u - 2.0 * c0 + d;
+        if (dx > 1e-4) v.x += clamp(0.5 * (l - r) / dx, -0.5, 0.5); if (dy > 1e-4) v.y += clamp(0.5 * (u - d) / dy, -0.5, 0.5); }
+#else
+    float bc = sad(q, ivec2(0), 1);
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 v = texelFetch(t2, clamp(cq + ivec2(x, y), ivec2(0), cl), 0).xy * 2.0; float c = sad(q, ivec2(roundEven(v)), 1) + p.zbias * length(v); if (c < bc) { bc = c; base = v; } }
+    ivec2 b0 = ivec2(roundEven(base)), best = b0; float bestc = 1e30;
+    for (int y = -p.R; y <= p.R; y++) for (int x = -p.R; x <= p.R; x++) { ivec2 d = b0 + ivec2(x, y); float c = sad(q, d, 1) + p.lambda * length(vec2(x, y)) + p.zbias * length(vec2(d)); if (c < bestc) { bestc = c; best = d; } }
+    vec2 v = vec2(best);
+    if (p.sub != 0) { float c0 = sad(q, best, 1), l = sad(q, best + ivec2(-1, 0), 1), r = sad(q, best + ivec2(1, 0), 1), u = sad(q, best + ivec2(0, -1), 1), d = sad(q, best + ivec2(0, 1), 1), dx = l - 2.0 * c0 + r, dy = u - 2.0 * c0 + d;
+        if (dx > 1e-4) v.x += clamp(0.5 * (l - r) / dx, -0.5, 0.5); if (dy > 1e-4) v.y += clamp(0.5 * (u - d) / dy, -0.5, 0.5); }
+#endif
+    imageStore(dst, q, vec4(v, 0, 0));
+}
+#elif STEP == 3
+#define S2(a, b) { vec2 t = min(a, b); b = max(a, b); a = t; }
+void main() {   // the middle of nine, each way by itself, in 19 exchanges
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy); lim = textureSize(t0, 0) - 1; if (any(greaterThan(q, lim))) return; vec2 a[9]; for (int i = 0; i < 9; i++) a[i] = texelFetch(t0, clamp(q + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), lim), 0).xy;
+    S2(a[1], a[2]) S2(a[4], a[5]) S2(a[7], a[8]) S2(a[0], a[1]) S2(a[3], a[4]) S2(a[6], a[7]) S2(a[1], a[2]) S2(a[4], a[5]) S2(a[7], a[8]) S2(a[0], a[3]) S2(a[5], a[8]) S2(a[4], a[7]) S2(a[3], a[6]) S2(a[1], a[4]) S2(a[2], a[5]) S2(a[4], a[7]) S2(a[4], a[2]) S2(a[6], a[4]) S2(a[4], a[2])
+    imageStore(dst, q, vec4(a[4], 0, 0));
+}
+#elif STEP == 4
+void main() {   // t0 the newer, t1 the older, t2 the motion
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy); lim = textureSize(t0, 0) - 1; if (any(greaterThan(q, lim))) return; vec2 vf = texelFetch(t2, q, 0).xy; ivec2 d = ivec2(roundEven(vf));
+    float r = 0, m = 0, a = 0, r0 = 0; float c[25];
+#if LEAN
+    vec2 inv = 1.0 / vec2(lim + 1); float e[36], f[36]; for (int k = 0; k < 9; k++) { ivec2 o = ivec2(k % 3, k / 3) * 2; vec4 x = textureGather(t0, vec2(q + o - 1) * inv), y = textureGather(t1, vec2(q + d + o - 1) * inv); int n = o.y * 6 + o.x; e[n] = x.w; e[n + 1] = x.z; e[n + 6] = x.x; e[n + 7] = x.y; f[n] = y.w; f[n + 1] = y.z; f[n + 6] = y.x; f[n + 7] = y.y; }   // -2 to 3 each way
+    for (int i = 0; i < 25; i++) { int n = i / 5 * 6 + i % 5; c[i] = e[n]; m += c[i]; r += abs(c[i] - f[n]); }
+#else
+    for (int i = 0; i < 25; i++) { ivec2 o = ivec2(i % 5 - 2, i / 5 - 2); c[i] = px(t0, q + o); m += c[i]; r += abs(c[i] - px(t1, q + d + o)); }
+#endif
+    m /= 25.0; r /= 25.0; for (int i = 0; i < 25; i++) a += abs(c[i] - m); a /= 25.0;
+    float k = 1.0 / (a + 0.004 + 0.02 * m), u = smoothstep(0.6, 1.2, r * k); int bad = a > 0.01 ? int(u * 16.0) : 0;
+    if (length(vf) >= 1.0 && a > 0.01) { for (int i = 0; i < 25; i++) r0 += abs(c[i] - px(t1, q + ivec2(i % 5 - 2, i / 5 - 2))); r0 /= 25.0; if (r0 * k < 0.3 && r0 < 0.5 * r) u = 2.0; }
+    atomicAdd(st.gx, int(clamp(vf.x, -512.0, 512.0) * 16.0)); atomicAdd(st.gy, int(clamp(vf.y, -512.0, 512.0) * 16.0)); atomicAdd(st.bad, bad); if (a > 0.01) atomicAdd(st.seen, 16); atomicAdd(st.res, int(r * 4096.0));
+    imageStore(dst, q, vec4(u, 0, 0, 0));
+}
+#elif STEP == 5
+void main() {
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy); lim = textureSize(t0, 0) - 1; if (any(greaterThan(q, lim))) return; float s = 0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s = max(s, px(t1, q + ivec2(x, y)));
+    imageStore(dst, q, s > 1.5 ? vec4(0) : vec4(texelFetch(t0, q, 0).xy, 0, 0));
+}
+#else
+bool cut() { return st.seen > 0 && float(st.bad) > 0.25 * float(st.seen) && float(st.res) > 0.03 * 4096.0 * float(p.R * p.coarse); }   // most of what has any detail matches nothing, and the pictures differ a lot. R, coarse: the size of the motion picture
+#if STEP == 6
+bool out_(vec2 u) { return any(lessThan(u, vec2(0))) || any(greaterThan(u, vec2(1))); }
+void main() {   // t0 the older picture, t1 the newer, t2 the motion, t3 the motion as it was in the older one (sub: there is one); a motion as a part of the picture
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy), sz = imageSize(dst); if (any(greaterThanEqual(q, sz))) return;
+    vec2 ms = vec2(textureSize(t2, 0)), uv = (vec2(q) + 0.5) / vec2(sz), px1 = 1.0 / vec2(textureSize(t0, 0)), bv = vec2(0), gm = vec2(st.gx, st.gy) / 16.0 / (ms.x * ms.y) / ms; float best = 1e9, mode = 0; ivec2 m0 = clamp(ivec2(uv * ms), ivec2(0), ivec2(ms) - 1), ml = ivec2(ms) - 1;
+#if LEAN
+    vec2 V[6]; V[0] = vec2(0); V[1] = texelFetch(t2, m0, 0).xy / ms; vec2 f = uv * ms - vec2(m0) - 0.5; ivec2 s = ivec2(f.x < 0 ? -1 : 1, f.y < 0 ? -1 : 1);
+    V[2] = texelFetch(t2, clamp(m0 + ivec2(s.x, 0), ivec2(0), ml), 0).xy / ms; V[3] = texelFetch(t2, clamp(m0 + ivec2(0, s.y), ivec2(0), ml), 0).xy / ms; V[4] = texelFetch(t2, clamp(m0 - s, ivec2(0), ml), 0).xy / ms; V[5] = gm;
+    float A0 = lum(textureLod(t0, uv, 0)), B0 = lum(textureLod(t1, uv, 0)); vec2 o = px1 * 1.5; int stay = 0; vec2 near = 0.3 * px1;
+    for (int i = 0; i < 6; i++) { vec2 v = V[i], h = 0.5 * v; bool had = false; for (int j = 0; j < i; j++) if (all(lessThan(abs(V[j] - v), near))) had = true; if (had) continue;   // the same as one before it
+        if (i > 0 && (out_(uv + h) || out_(uv - h))) { float e = 0.02 * 9.0 + (i == 5 ? 0.0 : 0.02 * 9.0 * min(length((v - gm) * ms), 1.0)); if (e < best) { best = e; bv = v; } continue; }   // comes in at the edge: only one picture has it
+        float e = (i == 0 ? abs(A0 - B0) : abs(lum(textureLod(t0, uv + h, 0)) - lum(textureLod(t1, uv - h, 0)))) * 1.8;
+        for (int k = 0; k < 4; k++) { vec2 c = vec2(k & 1, k >> 1) * 2.0 - 1.0; float d = abs(lum(textureLod(t0, uv + h + c * o, 0)) - lum(textureLod(t1, uv - h + c * o, 0))); e += d * 1.8; if (i == 0 && d < 0.012) stay++; } if (i == 0 && abs(A0 - B0) < 0.012) stay++;
+        e *= i == 0 ? 0.98 : i == 1 ? 0.95 : 1.0; if (e < best) { best = e; bv = v; } }
+    if (best > 0.035 * 9.0 && stay == 0 && p.sub != 0) {   // stay: part of it stands still, writing of a menu. Nothing near fits both pictures: something passes in front. What it is about to cover only the older picture has, what it
+        float ba = 1.0, bb = 1.0; vec2 va = bv, vb = bv;   // has just left only the newer: the one whose own motion there is the candidate's
+        for (int i = 0; i < 18; i++) { vec2 v; if (i < 16) { float w = float(i & 7) * 0.785398; v = texelFetch(t2, clamp(m0 + ivec2(roundEven(vec2(cos(w), sin(w)) * (i < 8 ? 5.0 : 14.0))), ivec2(0), ml), 0).xy / ms; } else v = i == 16 ? gm : V[1];
+            vec2 h = 0.5 * v; if (out_(uv + h) || out_(uv - h)) continue;
+            float a = length(texelFetch(t3, ivec2((uv + h) * ms), 0).xy - v * ms), b = length(texelFetch(t2, ivec2((uv - h) * ms), 0).xy - v * ms), c = 0;
+            if (a < 1.0 && b < 1.0) { for (int k = 0; k < 4; k++) { vec2 s4 = (vec2(k & 1, k >> 1) * 2.0 - 1.0) * o; c += abs(lum(textureLod(t0, uv + h + s4, 0)) - lum(textureLod(t1, uv - h + s4, 0))) * 2.25; } if (c < best) { best = c; bv = v; } }
+            else if (a < ba) { ba = a; va = v; } else if (b < bb) { bb = b; vb = v; } }
+        if (best > 0.035 * 9.0 && min(ba, bb) < 1.0) { if (ba <= bb) { bv = va; mode = 2.0; } else { bv = vb; mode = 3.0; } } }
+#else
+    for (int i = 0; i < 11; i++) { vec2 v = i == 0 ? vec2(0) : i == 1 ? gm : texelFetch(t2, clamp(m0 + ivec2((i - 2) % 3 - 1, (i - 2) / 3 - 1), ivec2(0), ml), 0).xy / ms, h = 0.5 * v; float e = 0;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y) * px1 * 1.5; e += abs(lum(textureLod(t0, uv + h + o, 0)) - lum(textureLod(t1, uv - h + o, 0))); }
+        e *= i == 0 ? 0.98 : i == 6 ? 0.95 : 1.0; if (e < best) { best = e; bv = v; } }
+#endif
+    imageStore(dst, q, vec4(cut() ? vec2(0) : bv * 1024.0, best / 9.0, cut() ? 1.0 : mode));   // in 1024ths: a half float is exact enough only near 0
+}
+#else
+vec4 cubic(sampler2D t, vec2 uv) {   // Catmull-Rom in nine reads
+    vec2 sz = vec2(textureSize(t, 0)), q = uv * sz - 0.5, tc = floor(q) + 0.5, f = q - floor(q), w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2, a = (tc - 1.0) / sz, c = (tc + 2.0) / sz, b = (tc + w2 / w12) / sz; vec4 r = vec4(0);
+#if LEAN   // without the four corners, whose weights are next to nothing
+    float s = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+    r = textureLod(t, vec2(b.x, a.y), 0) * (w12.x * w0.y) + textureLod(t, vec2(a.x, b.y), 0) * (w0.x * w12.y) + textureLod(t, b, 0) * (w12.x * w12.y) + textureLod(t, vec2(c.x, b.y), 0) * (w3.x * w12.y) + textureLod(t, vec2(b.x, c.y), 0) * (w12.x * w3.y); return max(r / s, 0.0);
+#else
+    r += textureLod(t, a, 0) * (w0.x * w0.y) + textureLod(t, vec2(b.x, a.y), 0) * (w12.x * w0.y) + textureLod(t, vec2(c.x, a.y), 0) * (w3.x * w0.y);
+    r += textureLod(t, vec2(a.x, b.y), 0) * (w0.x * w12.y) + textureLod(t, b, 0) * (w12.x * w12.y) + textureLod(t, vec2(c.x, b.y), 0) * (w3.x * w12.y);
+    r += textureLod(t, vec2(a.x, c.y), 0) * (w0.x * w3.y) + textureLod(t, vec2(b.x, c.y), 0) * (w12.x * w3.y) + textureLod(t, c, 0) * (w3.x * w3.y); return max(r, 0.0);
+#endif
+}
+void main() {   // t0 the older picture, t1 the newer, t2 the tiles' motions, t3 the one before the older
+    ivec2 g = ivec2(gl_GlobalInvocationID.xy), sz = imageSize(dst); if (any(greaterThanEqual(g, sz))) return; vec4 B = texelFetch(t1, g, 0);
+    vec3 A = texelFetch(t0, g, 0).rgb, D = max(abs(B.rgb - A), abs(A - texelFetch(t3, g, 0).rgb)); if (max(D.x, max(D.y, D.z)) <= 2.5 / 255.0) { imageStore(dst, g, B); return; }   // stood still for three pictures
+    vec2 uv = (vec2(g) + 0.5) / vec2(sz), px1 = 1.0 / vec2(sz), ms = vec2(textureSize(t2, 0)), q = uv * ms - 0.5; ivec2 b0 = ivec2(floor(q)), ml = ivec2(ms) - 1; vec4 m[4]; for (int i = 0; i < 4; i++) m[i] = texelFetch(t2, clamp(b0 + ivec2(i & 1, i >> 1), ivec2(0), ml), 0);
+    if (m[0].w == 1.0) { imageStore(dst, g, B); return; }   // a cut
+    vec2 h = m[0].xy; bool same_ = false; vec4 own = texelFetch(t2, clamp(ivec2(uv * ms), ivec2(0), ml), 0);
+#if LEAN
+    vec2 lo = min(min(m[0].xy, m[1].xy), min(m[2].xy, m[3].xy)), hi = max(max(m[0].xy, m[1].xy), max(m[2].xy, m[3].xy)); same_ = all(lessThan(hi - lo, 0.75 * 1024.0 * px1)); vec2 fr = q - vec2(b0);
+    if (own.w > 1.5) { same_ = true; h = own.xy; } else if (same_) h = mix(mix(m[0].xy, m[1].xy, fr.x), mix(m[2].xy, m[3].xy, fr.x), fr.y);
+#endif
+    if (!same_) { float best = 1e9; for (int i = 0; i < 4; i++) { vec2 hh = m[i].xy * (0.5 / 1024.0); float e = 0;
+            for (int k = 0; k < 5; k++) { vec2 o = (k == 0 ? vec2(0) : k < 3 ? vec2(k * 2 - 3, 0) : vec2(0, k * 2 - 7)) * px1; e += abs(lum(textureLod(t0, uv + hh + o, 0)) - lum(textureLod(t1, uv - hh + o, 0))); } if (e < best) { best = e; h = m[i].xy; } } }
+    h *= 0.5 / 1024.0;
+#if LEAN
+    vec3 a1 = textureLod(t0, uv + h, 0).rgb, b1 = textureLod(t1, uv - h, 0).rgb; vec2 ea = abs(uv + h - 0.5), eb = abs(uv - h - 0.5); float wa = 0.5;   // wa: how much of the older picture
+    if (own.w > 1.5) wa = own.w < 2.5 ? 1.0 : 0.0; else if (max(ea.x, ea.y) > 0.5) wa = 0.0; else if (max(eb.x, eb.y) > 0.5) wa = 1.0;
+    else { vec3 dd = abs(a1 - b1); if (max(dd.x, max(dd.y, dd.z)) > 0.06 && any(greaterThan(abs(h), px1))) {   // over a menu that stands still while the scene moves: its writing is where it is in both pictures and is not to come along
+            vec3 da = abs(a1 - textureLod(t1, uv + h, 0).rgb), db = abs(b1 - textureLod(t0, uv - h, 0).rgb); bool sa = max(da.x, max(da.y, da.z)) < 0.02, sb = max(db.x, max(db.y, db.z)) < 0.02; if (sa != sb) wa = sa ? 0.0 : 1.0; } }
+    imageStore(dst, g, vec4(wa == 1.0 ? cubic(t0, uv + h).rgb : max(cubic(t1, uv - h).rgb + wa * (a1 - b1), 0.0), 1));   // the newer one sharp, and what the older one has otherwise
+#else
+    vec4 cb = cubic(t1, uv - h); vec2 d1 = px1 * 0.75, d2 = vec2(d1.x, -d1.y);
+    vec4 la = 0.25 * (textureLod(t0, uv + h + d1, 0) + textureLod(t0, uv + h - d1, 0) + textureLod(t0, uv + h + d2, 0) + textureLod(t0, uv + h - d2, 0));
+    vec4 lb = 0.25 * (textureLod(t1, uv - h + d1, 0) + textureLod(t1, uv - h - d1, 0) + textureLod(t1, uv - h + d2, 0) + textureLod(t1, uv - h - d2, 0));
+    imageStore(dst, g, max(0.5 * (la + lb) + (cb - lb), 0.0));
+#endif
+}
+#endif
+#endif

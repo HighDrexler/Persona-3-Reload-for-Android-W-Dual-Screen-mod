@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.nxnative.p3r" android:versionCode="200" android:versionName="0.2.0">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34"/>
+    <uses-feature android:name="android.hardware.vulkan.version" android:version="0x403000" android:required="true"/>
+    <uses-feature android:name="android.hardware.gamepad" android:required="false"/>
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+    <!-- Update.java: the list of releases, and handing a downloaded one to Android's installer -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- allowNativeHeapPointerTagging: the game's own memory calls reject a tagged pointer -->
+    <application android:label="P3R" android:icon="@drawable/icon" android:theme="@style/App" android:isGame="true" android:appCategory="game" android:allowBackup="false"
+        android:allowNativeHeapPointerTagging="false" android:largeHeap="true" android:extractNativeLibs="false">
+        <activity android:name=".Start" android:exported="true" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|colorMode|touchscreen|fontScale|fontWeightAdjustment|locale|layoutDirection|mcc|mnc">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+        <!-- a process of its own: the host ends it with the game. Nothing the system changes on the way (a foldable's other screen, a dock, the text size) makes the screen anew -->
+        <activity android:name=".Game" android:exported="false" android:process=":game" android:launchMode="singleTask" android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|colorMode|touchscreen|fontScale|fontWeightAdjustment|locale|layoutDirection|mcc|mnc"/>
+    </application>
+</manifest>

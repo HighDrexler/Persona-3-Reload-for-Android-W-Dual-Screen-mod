@@ -1,0 +1,26 @@
+<!-- The app's setup: the shader translator (xlate.csproj says why only these files) with Convert.cs, Pack.cs and Crypt.cs; the second screen's art in Art.cs, Model.cs and Image.cs; Store.cs reads the containers. build.py makes the library for Android from its output. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>p3rshaders</AssemblyName>
+    <StartupObject>Converter</StartupObject>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>preview</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <NoWarn>$(NoWarn);CS0649;CS0169;CS0414</NoWarn>
+    <Dm>$(MSBuildThisFileDirectory)../../</Dm>
+    <Ryu>$(Dm)third_party/ryujinx/src/</Ryu>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Dm)gfx/tools/dmsh_xlate/Program.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../xlate/Shim.cs;$(MSBuildThisFileDirectory)*.cs" />
+    <Compile Include="$(Ryu)Spv.Generator/**/*.cs" />
+    <Compile Include="$(Ryu)Ryujinx.Graphics.Shader/**/*.cs" />
+    <Compile Include="$(Ryu)Ryujinx.Common/Memory/IArray.cs;$(Ryu)Ryujinx.Common/Memory/StructArrayHelpers.cs;$(Ryu)Ryujinx.Common/Pools/ObjectPool.cs;$(Ryu)Ryujinx.Common/Utilities/BitUtils.cs;$(Ryu)Ryujinx.Common/Utilities/BitfieldExtensions.cs" />
+  </ItemGroup>
+</Project>
