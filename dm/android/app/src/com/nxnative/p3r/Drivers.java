@@ -39,7 +39,7 @@ final class Drivers {
             }
         } catch (Exception e) { delete(tmp); return "That file could not be read as a driver package (" + e.getMessage() + ")."; }
         String lib = library(tmp); if (lib == null || !new File(tmp, lib).isFile()) { delete(tmp); return "That zip is not a driver package: it needs meta.json with libraryName, and that library."; }
-        String name = title(tmp).replaceAll("[^A-Za-z0-9._-]+", "_"); if (name.length() > 60) name = name.substring(0, 60);
+        String name = title(tmp).replaceAll("[^A-Za-z0-9._-]+", "_"); if (name.length() > 60) name = name.substring(0, 60); if (name.isEmpty() || name.startsWith(".")) name = "driver" + name;   // "" and ".." are other folders
         File to = new File(root(c), name); delete(to); if (!tmp.renameTo(to)) return "The driver could not be installed."; installed = name + "/" + lib; return null;
     }
     static void remove(Context c, String choice) { int s = choice.indexOf('/'); if (s > 0) delete(new File(root(c), choice.substring(0, s))); }

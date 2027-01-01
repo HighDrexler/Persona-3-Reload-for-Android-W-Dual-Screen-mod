@@ -155,6 +155,7 @@ void dm_perf_frame(uint64_t gpu_ns) {   // the recording thread, at every presen
     if (atomic_load_explicit(&g_ses, memory_order_relaxed)) { uint64_t c = ns_of(CLOCK_THREAD_CPUTIME_ID); if (cpu && c - cpu < 1000000000ull) { pthread_mutex_lock(&g_ses_mu); hint_ses *s = atomic_load(&g_ses); if (s) g_report(s, (int64_t)(c - cpu)); pthread_mutex_unlock(&g_ses_mu); } cpu = c; } else cpu = 0;
     static int up; if (!up) { up = 1; void *dm_perf_thread(void *); pthread_t th; if (!pthread_create(&th, NULL, dm_perf_thread, NULL)) pthread_detach(th); }
 }
+void dm_gpu_count(uint64_t *ns, uint64_t *frames) { *frames = atomic_load(&g_frames); *ns = atomic_load(&g_gpu_ns); }
 static double g_gnow; static int g_heat;   // the last look at the GPU's clock; the system's thermal status, 0 none to 6
 static void heat(void) {
     static void *m; static int (*now)(void *), state; if (!state) { state = 1; void *so = dlopen("libandroid.so", RTLD_NOW); void *(*get)(void) = so ? (void *(*)(void))dlsym(so, "AThermal_acquireManager") : NULL; now = so ? (int (*)(void *))dlsym(so, "AThermal_getCurrentThermalStatus") : NULL; m = get ? get() : NULL; }
@@ -194,7 +195,7 @@ void *dm_perf_thread(void *a) {
         if (!g_nturn && g_log_s <= 0) { if (!bits) return NULL; continue; }
         if (fresh) { if (left <= (g_nturn ? g_turn_s : g_log_s) - 1) { begin(&m); fresh = 0; } } else if (g_nturn || (dm_perf_any() & DM_PERF_FLOOR) || (int)(left * 2) % 10 == 0) clocks();
         if (bits & DM_PERF_FLOOR) {   // by the clock as it is under this floor: only in its own turns
-            static floor_st fl; static float was; if (tick % 10 == 3) heat(); float v = floor_next(&fl, g_gnow, (double)g_gtop, g_heat >= 2 || g_glim >= 6); atomic_store(&g_floor, (int)v);
+            static floor_st fl; static float was; if (tick % 10 == 3) heat(); int dm_unseen(void); float v = dm_unseen() && was ? was : floor_next(&fl, g_gnow, (double)g_gtop, g_heat >= 2 || g_glim >= 6); atomic_store(&g_floor, (int)v);   // a GPU without the place to draw says nothing about it
             static int said; if (v != was && said < 200) { said++; LOG("the 3D picture may shrink to %.0f %% of 1080p (GPU at %.0f of %ld MHz, thermal status %d, held back %ld steps)", (double)v, g_gnow, g_gtop, g_heat, g_glim); } was = v; }
         if (left > 0) continue;
         if (!fresh) tell(&m, bits);

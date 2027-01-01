@@ -17,7 +17,7 @@ static void host_buffer(uint64_t size, VkBufferUsageFlags use, VkBuffer *b, uint
     VkDeviceMemory m; VkBufferCreateInfo bc = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = size, .usage = use}; CK(vkCreateBuffer(g_dev, &bc, NULL, b));
     VkMemoryRequirements mr; vkGetBufferMemoryRequirements(g_dev, *b, &mr);
     VkMemoryAllocateInfo ma = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT)};
-    CK(vkAllocateMemory(g_dev, &ma, NULL, &m)); CK(vkBindBufferMemory(g_dev, *b, m, 0)); CK(vkMapMemory(g_dev, m, 0, VK_WHOLE_SIZE, 0, (void **)p));
+    CK(mem_get(&ma, &m)); CK(vkBindBufferMemory(g_dev, *b, m, 0)); CK(vkMapMemory(g_dev, m, 0, VK_WHOLE_SIZE, 0, (void **)p));
 }
 static void const_make(void) {
     if (g_const) return;
@@ -33,7 +33,13 @@ static void lib_open(void) {
     int fd = open(f, O_RDONLY | O_CLOEXEC); struct stat st; vks_head h;
     if (fd < 0 || fstat(fd, &st) || (size_t)st.st_size < sizeof h) { RED_FEW(1, "no shader library at %s: nothing is drawn", f); if (fd >= 0) close(fd); return; }
     void *m = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0); close(fd); if (m == MAP_FAILED) die("[vk] %s cannot be mapped", f);
-    memcpy(&h, m, sizeof h); if (h.magic != VKS_MAGIC || sizeof h + (uint64_t)h.n * sizeof(vks_ent) > (uint64_t)st.st_size) die("[vk] %s is not a shader library", f);
+    memcpy(&h, m, sizeof h); int whole = h.magic == VKS_MAGIC && sizeof h + (uint64_t)h.n * sizeof(vks_ent) <= (uint64_t)st.st_size; const vks_ent *en = (const vks_ent *)((const uint8_t *)m + sizeof h);
+    for (uint32_t i = 0; whole && i < h.n; i++) whole = (uint64_t)en[i].code + en[i].code_z <= (uint64_t)st.st_size && en[i].refl <= (uint64_t)st.st_size;   // cut short on its way from a PC: reading past its end would end the game later, without a word
+    if (!whole) {
+#ifdef __ANDROID__
+        unlink(f);   // the app then offers to make it again (Setup.java)
+#endif
+        die("[vk] %s is not a whole shader library", f); }
     if (h.sb_align % g_props.limits.minStorageBufferOffsetAlignment) die("[vk] the shader library binds storage buffers at multiples of %u bytes, this GPU needs %u", h.sb_align, (unsigned)g_props.limits.minStorageBufferOffsetAlignment);
     g_lib = m; g_ent = (const vks_ent *)(g_lib + sizeof h); if (!(g_sh = calloc(h.n, sizeof *g_sh))) die("[vk] memory");
     if (!(g_lib_v = h.pad)) RED_FEW(1, "%s is from before 2026-12-21: buffers written at an uneven start go to nowhere, and a particle count read from one hangs the GPU", f);
@@ -300,7 +306,7 @@ static VkShaderModule module_make(shader *s, uint32_t cls, uint32_t u, uint32_t 
     if (s->e->stage == VKS_VS && binst_on() && (q = binst_patch(p ? p : s->code, &n))) { free(p); p = q; if (g_binst_vs == 1 || !(g_binst_vs % 500)) VLOG("base instance from the driver constants: %u vertex shaders", g_binst_vs); }
     { const char *d = getenv("DM_VK_SPVOUT"); if (d && strtoull(d, NULL, 16) == s->key) { char fn[64]; static int nth; snprintf(fn, sizeof fn, "final_%016llx_%d.spv", (unsigned long long)s->key, nth++); FILE *f = fopen(fn, "wb"); if (f) { fwrite(p ? p : s->code, 4, n, f); fclose(f); } } }   // DM_VK_SPVOUT=<key>: what the driver gets, in the working folder
     { static const char *d; static int di; if (!di) { di = 1; d = getenv("DM_VK_SPVDIR"); } if (d && *d) { char fn[400]; snprintf(fn, sizeof fn, "%s/%016llx_%s_%d%d.spv", d, (unsigned long long)s->key, s->e->stage == VKS_VS ? "vs" : s->e->stage == VKS_PS ? "ps" : s->e->stage == VKS_CS ? "cs" : "gs", pos, in); FILE *f = fopen(fn, "wb"); if (f) { fwrite(p ? p : s->code, 4, n, f); fclose(f); } } }   // DM_VK_SPVDIR=<folder>: every module as the driver gets it
-    VkShaderModuleCreateInfo mc = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = n * 4, .pCode = p ? p : s->code}; VkShaderModule m; CK(vkCreateShaderModule(g_dev, &mc, NULL, &m)); free(p); return m;
+    VkShaderModuleCreateInfo mc = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = n * 4, .pCode = p ? p : s->code}; VkShaderModule m; VkResult r = vkCreateShaderModule(g_dev, &mc, NULL, &m); if (r) { RED_FEW(8, "shader %016llx is refused (%d)", (unsigned long long)s->key, (int)r); m = VK_NULL_HANDLE; } free(p); return m;   // none: pq_build leaves the pipeline out
 }
 
 // ================= Registered textures and samplers =================
@@ -482,7 +488,7 @@ static wide_ent *wide_buf(uint64_t mem, uint64_t n, int id, int f, int make, int
         if (g_nw == NWIDE) { g_wide_no++; RED_FEW(4, "more than %d buffer textures of small integers", NWIDE); return NULL; }
         e = &g_wide[g_nw++]; e->cap = large ? (need + 0xfffff) & ~0xfffffull : need; VkDeviceMemory m; VkBufferCreateInfo bc = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = e->cap, .usage = VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT}; CK(vkCreateBuffer(g_dev, &bc, NULL, &e->b));
         VkMemoryRequirements mr; vkGetBufferMemoryRequirements(g_dev, e->b, &mr); VkMemoryAllocateInfo ma = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, mem_type(mr.memoryTypeBits, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
-        HI(HI_MEM, CK(vkAllocateMemory(g_dev, &ma, NULL, &m))); g_hi_mem++; CK(vkBindBufferMemory(g_dev, e->b, m, 0)); g_wide_bytes += e->cap;
+        HI(HI_MEM, CK(mem_get(&ma, &m))); g_hi_mem++; CK(vkBindBufferMemory(g_dev, e->b, m, 0)); g_wide_bytes += e->cap;
         if (g_nw <= 40) VLOG("buffer texture %d: %llu integers of format %#x, kept in 32 bits (DM_VK_INT32)", id, (unsigned long long)n, f);
     }
     e->k[0] = mem; e->k[1] = n; e->stays = 0; e->wrote = N.presents; wide_use(e, 1); nvn_hm_put(&made, k, e); g_nwide++; return e;
@@ -504,11 +510,19 @@ static inline VkBufferView reg_bufview(int id, int store, uint32_t *lead) {   //
 }
 // The views of memory blocks that are gone go too. Until 2026-12-25 none ever did, and whenever any block went all were made again
 typedef struct { VkBuffer b; uint64_t off, n, f, blk, st; } bufv_key; static nvn_hmap g_bufv = {.klen = sizeof(bufv_key)};   // blk: the block's id, 0 in memory of the translator's own
+typedef struct { VkBufferView v; uint64_t at; } bufv_ent;   // at: the frame it was last looked up in
 static void bufv_sweep(void) {
     static uint64_t at; pthread_mutex_lock(&g_pmu); uint64_t drops = g_blk_drops; if (drops < at + 32) { pthread_mutex_unlock(&g_pmu); return; }
     at = drops; uint8_t *live = calloc(g_blk_made / 8 + 1, 1); if (live) for (int i = 0; i < g_nblk; i++) live[g_blk[i]->id >> 3] |= (uint8_t)(1 << (g_blk[i]->id & 7)); pthread_mutex_unlock(&g_pmu); if (!live) return;
-    for (uint32_t i = 0; i < g_bufv.cap;) { VkBufferView v = (VkBufferView)g_bufv.vals[i]; bufv_key k; if (v) memcpy(&k, g_bufv.keys + (size_t)i * sizeof k, sizeof k); if (!v || !k.blk || live[k.blk >> 3] >> (k.blk & 7) & 1) { i++; continue; } nvn_hm_del(&g_bufv, &k); bury((dead){.bv = v}); }
+    for (uint32_t i = 0; i < g_bufv.cap;) { bufv_ent *v = g_bufv.vals[i]; bufv_key k; if (v) memcpy(&k, g_bufv.keys + (size_t)i * sizeof k, sizeof k); if (!v || !k.blk || live[k.blk >> 3] >> (k.blk & 7) & 1) { i++; continue; } nvn_hm_del(&g_bufv, &k); bury((dead){.bv = v->v}); free(v); }
     free(live);
+}
+// And those not looked up for a minute, once there are many: a play of ten minutes had 38,000 and rising. A few places of the table with each new one, so that no frame pays for all. One still in use through
+// a remembered lookup or a kept set may go as well: the memo is cleared here, the set goes by gone_note, and the next draw makes it again. DM_VK_BUFV=<n>: how many may stay (16384; 0: all)
+static void bufv_age(void) {
+    static int most = -1; static uint32_t at; if (most < 0) { const char *e = getenv("DM_VK_BUFV"); most = e ? atoi(e) : 16384; } if (!most || g_bufv.n < (uint32_t)most) return;
+    uint64_t old = most < 1000 ? 2 : 3600; for (int n = 0; n < 64; n++) { if (at >= g_bufv.cap) at = 0; bufv_ent *v = g_bufv.vals[at]; if (!v || v->at + old > N.presents) { at++; continue; }
+        bufv_key k; memcpy(&k, g_bufv.keys + (size_t)at * sizeof k, sizeof k); nvn_hm_del(&g_bufv, &k); for (int m = 0; m < 256; m++) if (g_tmemo[m].b == v->v) g_tmemo[m].key = 0; bury((dead){.bv = v->v}); free(v); }
 }
 int vk_bufv_count(void) { return (int)g_bufv.n; }   // for the self-test
 static VkBufferView bufv_look(int id, int store, uint32_t *lead) {
@@ -532,13 +546,13 @@ static VkBufferView bufv_look(int id, int store, uint32_t *lead) {
             if (store == 2) { if (bpb == 4) k.f = VK_FORMAT_R32_UINT; } else switch (k.f) { case VK_FORMAT_R32_UINT: case VK_FORMAT_R32_SINT: k.f = VK_FORMAT_R32_SFLOAT; break; case VK_FORMAT_R32G32_UINT: case VK_FORMAT_R32G32_SINT: k.f = VK_FORMAT_R32G32_SFLOAT; break;
                 case VK_FORMAT_R32G32B32A32_UINT: case VK_FORMAT_R32G32B32A32_SINT: k.f = VK_FORMAT_R32G32B32A32_SFLOAT; break; default: { static uint64_t said[16]; static int ns; int k_ = 0; while (k_ < ns && said[k_] != g_bv_sh) k_++;
                     if (fmt_int(f) && k_ == ns && ns < 16) { said[ns++] = g_bv_sh; LOG("[RED] [vk] buffer texture %d holds %d integers of format %#x, and shader %016llx declares floats (texture flags %#x)", id, (int)t.d.width, f, (unsigned long long)g_bv_sh, (unsigned)t.d.flags); } } } }
-        VkBufferView b = (VkBufferView)nvn_hm_get(&g_bufv, &k); if (b) { g_bufv_known++; return b; }
-        bufv_sweep();
+        bufv_ent *be = nvn_hm_get(&g_bufv, &k); VkBufferView b; if (be) { g_bufv_known++; be->at = N.presents; return be->v; }
+        bufv_sweep(); bufv_age();
         VkFormatProperties fp = {0}; if (k.f) g_fmtprops(g_pd, (VkFormat)k.f, &fp);
         VkBufferView av; if (k.off % g_props.limits.minTexelBufferOffsetAlignment && k.n && k.f && (av = aside_view((uintptr_t)t.mem, k.b, k.off, k.n, (uint32_t)k.f, store))) return av;
         if (k.off % g_props.limits.minTexelBufferOffsetAlignment) RED_FEW(40, "buffer texture %d (format %#x, %llu bytes%s) starts %#llx into its block, not at a multiple of %u", id, f, (unsigned long long)k.n, store ? ", written" : "", (unsigned long long)k.off, (unsigned)g_props.limits.minTexelBufferOffsetAlignment);
         else if (!(fp.bufferFeatures & (store ? VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_BIT : VK_FORMAT_FEATURE_UNIFORM_TEXEL_BUFFER_BIT))) RED_FEW(4, "buffer textures of format %#x are not supported here", f);
-        else if (k.n) { VkBufferViewCreateInfo bc = {VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO, .buffer = k.b, .format = (VkFormat)k.f, .offset = k.off, .range = k.n}; CK(vkCreateBufferView(g_dev, &bc, NULL, &b)); nvn_hm_put(&g_bufv, &k, (void *)b); return b; }
+        else if (k.n) { VkBufferViewCreateInfo bc = {VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO, .buffer = k.b, .format = (VkFormat)k.f, .offset = k.off, .range = k.n}; CK(vkCreateBufferView(g_dev, &bc, NULL, &b)); if (!(be = malloc(sizeof *be))) die("[vk] memory"); *be = (bufv_ent){b, N.presents}; nvn_hm_put(&g_bufv, &k, be); return b; }
     }
     if (store) {   // what is written there must not reach what others read
         static VkBufferView lost; if (!lost) { VkBuffer lb; uint8_t *lp; host_buffer(4096, VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT, &lb, &lp); VkBufferViewCreateInfo bc = {VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO, .buffer = lb, .format = VK_FORMAT_R32G32B32A32_SFLOAT, .range = 4096}; CK(vkCreateBufferView(g_dev, &bc, NULL, &lost)); }

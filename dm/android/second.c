@@ -1,9 +1,10 @@
 // The second screen's side of the host: what the game is doing (party, Personas, items, social links, where it is, a battle), and the few things a touch may ask of it. Nothing is written into the
-// game's memory: healing, items and the Persona change go through the functions its own pause menu calls, with that menu's checks first.
+// game's memory but one flag of its view (unseen.inc): healing, items and the Persona change go through the functions its own pause menu calls, with that menu's checks first.
 // Everything runs on Unreal's game thread, from its read of the controller (hle_hid.c fill), so no structure changes under it. That is not the thread the host starts: nnMain (main+0x4b0) makes
 // one named GameThread for the engine and only waits for it, so it is known by that name here. The addresses belong to one build of main (BUILD) and were
 // read from its reflection records and the accessors behind its Blueprint functions (GWorkGetMoney, GetUnitHP, GetPersonaSkillList ...); on any other build this stays off.
 #include "dm.h"
+#include <stdatomic.h>
 #include <stdarg.h>
 #include <math.h>
 enum { SECOND_TEXT = 16384 };
@@ -151,6 +152,8 @@ static void act(uint8_t *w, int what, int a, int b, int c) {
     LOG("second: what %d (%d %d %d): %s", what, a, b, c, no ? no : "done");
 }
 
+#include "unseen.inc"
+
 void second_tick(void) {   // the game's controller read
     static int off; static uint64_t next; if (off) return;
     static _Thread_local int mine; static _Atomic int said;   // mine: 1 the game's thread, -1 another one
@@ -166,7 +169,7 @@ void second_tick(void) {   // the game's controller read
         LOG("second: reading the game's state");
     }
     uint64_t now = now_ns(); pthread_mutex_lock(&g_mu); int n = g_nask, what = 0, a = 0, b = 0, c = 0; if (n) { what = g_ask[0].what; a = g_ask[0].a; b = g_ask[0].b; c = g_ask[0].c; g_nask--; memmove(g_ask, g_ask + 1, (size_t)g_nask * sizeof g_ask[0]); } pthread_mutex_unlock(&g_mu);
-    if (!g_quiet) objects_walk(now, g_job.what);
+    unseen_tick(now); if (!g_quiet) objects_walk(now, g_job.what);
     job_run(now);
     if (!n && now < next) return;
     next = now + (g_dungeon ? 100000000ull : 250000000ull); uint8_t *w = work(); if (!w) return;

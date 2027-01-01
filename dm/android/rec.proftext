@@ -20,7 +20,7 @@ dm_log
 # Num Counters:
 1
 # Counter Values:
-652
+964
 
 dm_perf
 # Func Hash:
@@ -28,7 +28,7 @@ dm_perf
 # Num Counters:
 2
 # Counter Values:
-5300
+5926
 0
 
 dm_perf_any
@@ -70,7 +70,7 @@ guest_ns
 # Num Counters:
 1
 # Counter Values:
-8052
+9304
 
 main
 # Func Hash:
@@ -110,7 +110,7 @@ mtl_init
 # Num Counters:
 1
 # Counter Values:
-5148
+5774
 
 mtl_pool_add
 # Func Hash:
@@ -230,7 +230,7 @@ mtl_sub_begin
 # Num Counters:
 28
 # Counter Values:
-4026
+4652
 0
 0
 0
@@ -253,7 +253,7 @@ mtl_sub_begin
 0
 3
 0
-4026
+4652
 72
 0
 0
@@ -265,13 +265,13 @@ mtl_sub_commit
 # Num Counters:
 9
 # Counter Values:
-4026
+4652
 0
 0
 0
 0
-20
-20
+21
+21
 0
 3
 
@@ -289,7 +289,7 @@ now_ns
 # Num Counters:
 1
 # Counter Values:
-47637
+76225
 
 nvn_deswizzle.c:mip
 # Func Hash:
@@ -405,7 +405,7 @@ nvn_queue_gpu_progress
 # Num Counters:
 1
 # Counter Values:
-4026
+4652
 
 nvn_tex.c:adj_tile
 # Func Hash:
@@ -740,7 +740,7 @@ nvn_vk.c:ahead_on
 # Num Counters:
 5
 # Counter Values:
-2025
+2028
 3
 0
 0
@@ -785,12 +785,12 @@ nvn_vk.c:barrier
 0
 3
 6294
-2265
+1636
 6294
 6294
-4029
-4029
-2265
+4658
+4652
+1636
 
 nvn_vk.c:bfac
 # Func Hash:
@@ -876,9 +876,9 @@ nvn_vk.c:blk_after
 # Num Counters:
 3
 # Counter Values:
-99276
-844857
-527301
+66893
+564489
+344863
 
 nvn_vk.c:blk_at
 # Func Hash:
@@ -886,10 +886,10 @@ nvn_vk.c:blk_at
 # Num Counters:
 4
 # Counter Values:
-95910
-94788
-94788
-94788
+63527
+62405
+62405
+62405
 
 nvn_vk.c:blk_changed
 # Func Hash:
@@ -905,22 +905,24 @@ nvn_vk.c:blk_look
 # Num Counters:
 3
 # Counter Values:
-93783
-93783
-93783
+61400
+61400
+61400
 
 nvn_vk.c:blk_make
 # Func Hash:
-15206829322551492566
+6572092957694857067
 # Num Counters:
-16
+18
 # Counter Values:
 1122
 0
 0
+1122
 0
 0
 0
+1122
 0
 0
 0
@@ -939,11 +941,11 @@ nvn_vk.c:blk_seen
 7
 # Counter Values:
 21299685
-93783
-21205902
-21205902
-21298836
-21205902
+61400
+21238285
+21238285
+21298674
+21238285
 0
 
 nvn_vk.c:bop
@@ -976,11 +978,32 @@ nvn_vk.c:buf_at
 8776476
 9624570
 
+nvn_vk.c:bufv_age
+# Func Hash:
+12070155728813768766
+# Num Counters:
+14
+# Counter Values:
+96
+3
+0
+96
+96
+0
+0
+0
+0
+0
+0
+0
+0
+0
+
 nvn_vk.c:bufv_look
 # Func Hash:
-14028786926663663005
+15295930670746251577
 # Num Counters:
-100
+102
 # Counter Values:
 192
 192
@@ -1070,6 +1093,8 @@ nvn_vk.c:bufv_look
 0
 0
 96
+0
+0
 0
 0
 0
@@ -1548,9 +1573,9 @@ nvn_vk.c:clip_patch
 1560
 3
 0
-248487
-250047
-248487
+249666
+251226
+249666
 0
 0
 10149
@@ -1562,14 +1587,14 @@ nvn_vk.c:clip_patch
 1560
 0
 258
-248229
+249408
 1563
 258
 18234
 1563
 1284
 0
-55932
+56160
 1284
 1302
 1560
@@ -1583,10 +1608,10 @@ nvn_vk.c:cmpf
 # Num Counters:
 4
 # Counter Values:
-220182
-220182
-220182
-220182
+2530920
+2530920
+2530920
+2530920
 
 nvn_vk.c:completion_thread
 # Func Hash:
@@ -1595,27 +1620,20 @@ nvn_vk.c:completion_thread
 34
 # Counter Values:
 3
-4029
-3304
+4655
+3896
 0
 0
 0
 0
 0
 0
-3329
-4026
+3885
+4652
 0
 0
 0
-4026
-0
-0
-0
-0
-0
-0
-0
+4652
 0
 0
 0
@@ -1625,9 +1643,16 @@ nvn_vk.c:completion_thread
 0
 0
 0
-1030656
-3302
-20
+0
+0
+0
+0
+0
+0
+0
+1190912
+3893
+21
 
 nvn_vk.c:const_make
 # Func Hash:
@@ -1648,7 +1673,7 @@ nvn_vk.c:cover_on
 # Num Counters:
 6
 # Counter Values:
-6291
+6288
 3
 3
 3
@@ -1661,28 +1686,26 @@ nvn_vk.c:cover_targets
 # Num Counters:
 185
 # Counter Values:
-6291
+6288
 0
-6291
-6291
-6291
-6291
-6291
-6291
-6291
-6291
-6291
-6291
-6291
-6291
-6291
-6291
-0
-0
-0
-6291
+6288
+6288
+6288
+6288
+6288
+6288
+6288
+6288
+6288
+6288
+6288
+6288
+6288
+6288
 0
 0
+0
+6288
 0
 0
 0
@@ -1695,20 +1718,22 @@ nvn_vk.c:cover_targets
 0
 0
 0
-6291
-6291
-6291
-6291
-6291
-6291
-6291
-6291
-6291
-6291
 0
 0
-3933
-3933
+6288
+6288
+6288
+6288
+6288
+6288
+6288
+6288
+6288
+6288
+0
+0
+3930
+3930
 0
 0
 0
@@ -1844,7 +1869,7 @@ nvn_vk.c:cover_targets
 0
 0
 0
-6291
+6288
 0
 
 nvn_vk.c:ct0
@@ -1853,7 +1878,7 @@ nvn_vk.c:ct0
 # Num Counters:
 5
 # Counter Values:
-28007634
+28008260
 3
 0
 0
@@ -1865,7 +1890,7 @@ nvn_vk.c:ct1
 # Num Counters:
 2
 # Counter Values:
-10037316
+10037942
 0
 
 nvn_vk.c:cv_alloc
@@ -2551,7 +2576,7 @@ nvn_vk.c:dead_sweep
 # Num Counters:
 10
 # Counter Values:
-4026
+4652
 0
 0
 0
@@ -2569,10 +2594,10 @@ nvn_vk.c:demote_patch
 55
 # Counter Values:
 1560
-5257461
+5259099
 0
-5257461
-5257461
+5259099
+5259099
 444
 1125
 0
@@ -2581,7 +2606,7 @@ nvn_vk.c:demote_patch
 435
 435
 0
-477024
+478188
 10644
 5064
 0
@@ -2604,7 +2629,7 @@ nvn_vk.c:demote_patch
 2610
 0
 0
-477024
+478188
 10644
 444
 444
@@ -2753,9 +2778,9 @@ nvn_vk.c:draw
 0
 0
 0
-6291
+6288
 1265460
-6291
+6288
 1265460
 1220658
 1265460
@@ -2783,9 +2808,9 @@ nvn_vk.c:draw
 2
 2
 2
-105
+176
 217722
-105
+176
 0
 0
 213006
@@ -2805,16 +2830,16 @@ nvn_vk.c:draw
 217722
 637446
 0
-5252
+628014
 0
-5520
+628014
 1188432
 78600
 41658
 1572
-183138
+1188432
 1005294
-1005294
+0
 1005294
 1005294
 1258386
@@ -2827,12 +2852,17 @@ nvn_vk.c:draw
 4584738
 4584738
 4584738
-3867277
-33798
-506184
-33798
-252149
-218351
+0
+231870
+3326352
+231870
+1497330
+1265460
+1265460
+0
+1265460
+1265460
+0
 1265460
 0
 1265460
@@ -2841,13 +2871,8 @@ nvn_vk.c:draw
 1265460
 1265460
 1265460
-1265460
-1265460
-1265460
-1265460
-1265460
 0
-4026
+1265460
 0
 0
 0
@@ -3089,9 +3114,9 @@ nvn_vk.c:dsets_begin
 # Num Counters:
 6
 # Counter Values:
-4026
-16104
-2316
+4652
+18608
+2320
 0
 0
 0
@@ -3121,38 +3146,38 @@ nvn_vk.c:dummy_view
 # Num Counters:
 20
 # Counter Values:
-280602
+580854
 0
-280602
+427584
 0
-280599
+580848
+6
 3
 3
-3
-0
-0
-3
-0
-0
 0
 0
 3
-3
+0
+0
+0
+0
+6
+6
 0
 0
 0
 
 nvn_vk.c:dy_all
 # Func Hash:
-45855461397592
+2934762133836888
 # Num Counters:
 5
 # Counter Values:
-13891854
+36984747
 3
 0
 0
-0
+3
 
 nvn_vk.c:dy_forget
 # Func Hash:
@@ -3160,7 +3185,7 @@ nvn_vk.c:dy_forget
 # Num Counters:
 1
 # Counter Values:
-4026
+4652
 
 nvn_vk.c:dy_new
 # Func Hash:
@@ -3168,12 +3193,12 @@ nvn_vk.c:dy_new
 # Num Counters:
 6
 # Counter Values:
-9511146
-8495267
-9409017
-8495267
-9511146
-9409017
+27360660
+0
+0
+0
+0
+0
 
 nvn_vk.c:dyn_find
 # Func Hash:
@@ -3475,46 +3500,46 @@ nvn_vk.c:fetch_patch
 1218
 1218
 0
-5148597
+5150235
 0
-5148597
-5148597
+5150235
+5150235
 0
 2436
 2436
 2436
-3578076
-2589036
-2591604
-2589036
-2699394
-2591604
-2749899
-2699394
-3004698
-2749899
-4382709
-3004698
-5081892
-4382709
-1018515
-1018515
-1378845
-1018515
+3578535
+2590446
+2593014
+2590446
+2700804
+2593014
+2751309
+2700804
+3006108
+2751309
+4384233
+3006108
+5083530
+4384233
+1018746
+1018746
+1379076
+1018746
 0
 0
-5148597
+5150235
 2154
 2154
 2154
 2154
 786
 432
-4677042
+4678530
 755967
 745443
-19080
-639666
+19182
+639768
 620586
 620586
 141
@@ -3523,14 +3548,14 @@ nvn_vk.c:fetch_patch
 1386
 0
 0
-4769760
+4771248
 46152
 46152
 46152
 46293
 46152
 92718
-4769760
+4771248
 92718
 25923
 25923
@@ -3615,23 +3640,60 @@ nvn_vk.c:fmt_srgb_twin
 4
 # Counter Values:
 2001
-2223
+2280
 1962
 6
 
 nvn_vk.c:fmt_vk
 # Func Hash:
-14073216421196338677
+8210920957806721077
 # Num Counters:
-7
+17
 # Counter Values:
-96066
+194184
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
 336
 1470
 336
-95730
-95730
-95730
+193848
+193848
+193848
+
+nvn_vk.c:fmt_whole
+# Func Hash:
+13528488548001798502
+# Num Counters:
+20
+# Counter Values:
+98118
+98118
+98118
+98118
+98118
+98118
+98118
+98118
+98118
+0
+98118
+98118
+0
+0
+0
+0
+0
+0
+0
+0
 
 nvn_vk.c:gather_close
 # Func Hash:
@@ -3650,8 +3712,8 @@ nvn_vk.c:gather_flush
 # Num Counters:
 11
 # Counter Values:
-4029
-4029
+4658
+4658
 0
 0
 0
@@ -3668,8 +3730,8 @@ nvn_vk.c:gather_hits
 # Num Counters:
 12
 # Counter Values:
-12597
-12597
+12576
+12576
 0
 0
 0
@@ -3747,8 +3809,8 @@ nvn_vk.c:hand_of
 # Num Counters:
 5
 # Counter Values:
-7349886
-4536006
+7454430
+4633062
 0
 0
 0
@@ -3759,12 +3821,12 @@ nvn_vk.c:hand_word
 # Num Counters:
 6
 # Counter Values:
-11885892
-11885892
-11885892
-11885892
-11885892
-11885892
+12087492
+12087492
+12087492
+12087492
+12087492
+12087492
 
 nvn_vk.c:has_find
 # Func Hash:
@@ -3811,7 +3873,7 @@ nvn_vk.c:hi_ns
 # Num Counters:
 1
 # Counter Values:
-10092
+11344
 
 nvn_vk.c:hides
 # Func Hash:
@@ -3827,11 +3889,11 @@ nvn_vk.c:hides
 0
 0
 693
-98952
-99645
-98952
-99645
-99645
+100131
+100824
+100131
+100824
+100824
 6
 6
 6
@@ -3875,28 +3937,28 @@ nvn_vk.c:imem_take
 # Num Counters:
 27
 # Counter Values:
-1020
+1023
 0
 0
 0
 0
-1020
+1023
 3
 0
 0
 0
-150318
-149298
+150936
+149913
 762
 762
 0
 0
-258
-1020
-1020
-1020
-151080
-1020
+261
+1023
+1023
+1023
+151698
+1023
 0
 0
 0
@@ -3928,17 +3990,19 @@ nvn_vk.c:img_first
 # Num Counters:
 3
 # Counter Values:
-1020
+1023
 948
-1020
+1023
 
 nvn_vk.c:img_make
 # Func Hash:
-13859101672029239980
+13378657421406887267
 # Num Counters:
-77
+83
 # Counter Values:
 1017
+0
+0
 0
 0
 0
@@ -3986,6 +4050,10 @@ nvn_vk.c:img_make
 0
 0
 1017
+0
+1017
+1017
+0
 0
 0
 0
@@ -4022,12 +4090,12 @@ nvn_vk.c:img_of
 # Num Counters:
 12
 # Counter Values:
-30879
+30837
 0
-30879
-30879
-30879
-30879
+30837
+30837
+30837
+30837
 1017
 0
 0
@@ -4037,9 +4105,9 @@ nvn_vk.c:img_of
 
 nvn_vk.c:img_upload
 # Func Hash:
-951273378518445619
+14357685914843490833
 # Num Counters:
-42
+43
 # Counter Values:
 1017
 12
@@ -4049,6 +4117,7 @@ nvn_vk.c:img_upload
 1005
 1017
 1005
+0
 0
 0
 0
@@ -4086,13 +4155,20 @@ nvn_vk.c:img_upload
 
 nvn_vk.c:img_view_of
 # Func Hash:
-16224246252422458657
+11133975080318539417
 # Num Counters:
-17
+24
 # Counter Values:
-15924
-14907
-14907
+15903
+0
+0
+0
+0
+0
+0
+0
+14886
+14886
 1002
 0
 1002
@@ -4131,8 +4207,8 @@ nvn_vk.c:img_written
 # Num Counters:
 12
 # Counter Values:
-30879
-30879
+30837
+30837
 0
 0
 0
@@ -4596,20 +4672,20 @@ nvn_vk.c:io_find
 1631073
 0
 0
-184281
-185400
-184281
+185460
+186579
+185460
 9180
-42132
+42360
 9180
 9180
 9180
 9180
 10710
 9180
-20919
-15108
-10209
+21033
+15222
+10323
 
 nvn_vk.c:is_depth
 # Func Hash:
@@ -4647,8 +4723,8 @@ nvn_vk.c:kept_get
 1656364
 2
 0
-1793255
-147459
+1797623
+151827
 1645796
 1645796
 669216
@@ -4717,7 +4793,7 @@ nvn_vk.c:kept_new
 10568
 9812
 95274
-974
+1028
 
 nvn_vk.c:kept_view
 # Func Hash:
@@ -4741,7 +4817,7 @@ nvn_vk.c:kept_why
 4960
 4960
 44640
-94650
+95112
 20130
 4960
 454
@@ -4756,7 +4832,7 @@ nvn_vk.c:key_of
 # Num Counters:
 1
 # Counter Values:
-32913
+32871
 
 nvn_vk.c:key_state
 # Func Hash:
@@ -4868,10 +4944,10 @@ nvn_vk.c:lean_patch
 1560
 1560
 0
-5258775
+5260413
 0
-5258775
-5258775
+5260413
+5260413
 0
 1560
 2496
@@ -4886,58 +4962,58 @@ nvn_vk.c:lean_patch
 21561
 827295
 816600
-711678
-27744
+711792
+27858
 683934
 683934
 156
 1440
-3203457
-519321
-516189
-691632
-519321
-691902
-691632
-692997
-691902
-764334
-692997
-2955756
-2955312
-2955756
-2955756
-2955756
-2955756
-2957472
-2955756
-2959179
-2957472
-2959179
-2959179
-3030009
-2959179
-3101262
-3030009
-3246768
-3101262
-3317568
-3246768
-3317598
-3317568
-3335832
-3317598
-3391764
-3335832
-3391764
-3391764
-3391764
-3391764
-3391764
-3391764
-3391764
-3391764
-3391764
+3203916
+520386
+517254
+692697
+520386
+692967
+692697
+694062
+692967
+765399
+694062
+2956215
+2955771
+2956215
+2956215
+2956215
+2956215
+2957931
+2956215
+2959638
+2957931
+2959638
+2959638
+3030468
+2959638
+3101721
+3030468
+3247227
+3101721
+3318027
+3247227
+3318057
+3318027
+3336291
+3318057
+3392451
+3336291
+3392451
+3392451
+3392451
+3392451
+3392451
+3392451
+3392451
+3392451
+3392451
 362286
 0
 145506
@@ -4948,7 +5024,7 @@ nvn_vk.c:lean_patch
 57
 132
 132
-5258775
+5260413
 57
 1560
 57
@@ -5007,14 +5083,14 @@ nvn_vk.c:lean_patch
 1812
 947997
 193590
-1424163
+1424277
 947997
-1424163
-1424163
-1424163
-1424163
-1448568
-1424163
+1424277
+1424277
+1424277
+1424277
+1448682
+1424277
 1812
 1812
 1812
@@ -5097,9 +5173,9 @@ nvn_vk.c:lean_zero
 
 nvn_vk.c:lib_open
 # Func Hash:
-3000537649344720054
+155847705177843851
 # Num Counters:
-40
+45
 # Counter Values:
 34527
 34524
@@ -5116,9 +5192,14 @@ nvn_vk.c:lib_open
 0
 0
 0
+3
+3
+96855
+96858
+96855
+96855
+96855
 0
-3
-3
 0
 0
 0
@@ -5158,7 +5239,7 @@ nvn_vk.c:look_begin
 # Num Counters:
 5
 # Counter Values:
-4026
+4652
 3
 0
 0
@@ -5170,8 +5251,28 @@ nvn_vk.c:lv
 # Num Counters:
 2
 # Counter Values:
-63144
-63144
+63060
+63060
+
+nvn_vk.c:mem_get
+# Func Hash:
+18067261053046538227
+# Num Counters:
+13
+# Counter Values:
+1140
+3
+0
+0
+0
+0
+0
+1140
+1140
+1140
+0
+0
+0
 
 nvn_vk.c:mem_type
 # Func Hash:
@@ -5179,20 +5280,20 @@ nvn_vk.c:mem_type
 # Num Counters:
 10
 # Counter Values:
-2157
-2157
-7725
+2160
+2160
+7731
 0
-2157
-2157
-2157
-4344
-2157
+2160
+2160
+2160
+4350
+2160
 0
 
 nvn_vk.c:module_make
 # Func Hash:
-15353504793928218611
+9209413320013961699
 # Num Counters:
 101
 # Counter Values:
@@ -5304,8 +5405,8 @@ nvn_vk.c:need_of
 # Num Counters:
 2
 # Counter Values:
-6291
-27
+6288
+24
 
 nvn_vk.c:nh128
 # Func Hash:
@@ -5331,15 +5432,15 @@ nvn_vk.c:nvn_hm_get
 # Num Counters:
 9
 # Counter Values:
-492969
+492929
 1035
-169191
-278470
+169193
+283710
 837
-168354
-503716
+168356
+490869
 2661
-320082
+320040
 
 nvn_vk.c:nvn_hm_grow
 # Func Hash:
@@ -5361,8 +5462,8 @@ nvn_vk.c:nvn_hm_hash
 # Num Counters:
 3
 # Counter Values:
-501330
-10622550
+501290
+10622300
 0
 
 nvn_vk.c:nvn_hm_put
@@ -5373,7 +5474,7 @@ nvn_vk.c:nvn_hm_put
 # Counter Values:
 9396
 66
-18965
+18263
 9396
 0
 
@@ -5383,7 +5484,7 @@ nvn_vk.c:nvn_timestamp_from_ns
 # Num Counters:
 2
 # Counter Values:
-4026
+4652
 0
 
 nvn_vk.c:occ_draw
@@ -5411,7 +5512,7 @@ nvn_vk.c:occ_end
 # Num Counters:
 2
 # Counter Values:
-6291
+6288
 0
 
 nvn_vk.c:occ_pass
@@ -5420,8 +5521,8 @@ nvn_vk.c:occ_pass
 # Num Counters:
 15
 # Counter Values:
-6291
-6291
+6288
+6288
 0
 0
 0
@@ -5442,7 +5543,7 @@ nvn_vk.c:occ_start
 # Num Counters:
 1
 # Counter Values:
-4026
+4652
 
 nvn_vk.c:outs_patch
 # Func Hash:
@@ -5500,7 +5601,7 @@ nvn_vk.c:pads_now
 # Num Counters:
 4
 # Counter Values:
-4026
+4652
 0
 0
 0
@@ -5534,8 +5635,8 @@ nvn_vk.c:pads_turn
 # Num Counters:
 4
 # Counter Values:
-4026
-4026
+4652
+4652
 0
 0
 
@@ -5578,7 +5679,7 @@ nvn_vk.c:pass_fit
 0
 0
 0
-1259169
+1259172
 0
 0
 0
@@ -5591,30 +5692,30 @@ nvn_vk.c:pass_fit
 0
 0
 0
-1259169
-4719
-4719
-4719
+1259172
+4716
+4716
+4716
 0
-3933
-3933
-6291
-6291
-6291
-8664
-8664
-3933
-0
-0
+3930
+3930
+6288
+6288
+6288
+8646
+8646
+3930
 0
 0
 0
-6291
 0
-6291
-6291
-6291
-6291
+0
+6288
+0
+6288
+6288
+6288
+6288
 0
 
 nvn_vk.c:pc_timedwait
@@ -5623,8 +5724,8 @@ nvn_vk.c:pc_timedwait
 # Num Counters:
 2
 # Counter Values:
-1480
-943
+1523
+990
 
 nvn_vk.c:pipe_need
 # Func Hash:
@@ -5632,11 +5733,11 @@ nvn_vk.c:pipe_need
 # Num Counters:
 6
 # Counter Values:
-107
+178
 2
 0
-105
-221
+176
+425
 0
 
 nvn_vk.c:pipe_prep
@@ -5732,7 +5833,7 @@ nvn_vk.c:pipe_slow
 # Num Counters:
 3
 # Counter Values:
-788
+789
 3
 0
 
@@ -5742,7 +5843,7 @@ nvn_vk.c:plog
 # Num Counters:
 7
 # Counter Values:
-1323633
+1323624
 3
 0
 0
@@ -5862,19 +5963,28 @@ nvn_vk.c:pos_patch
 
 nvn_vk.c:pq_build
 # Func Hash:
-485854044696882354
+2664905799929200503
 # Num Counters:
-9
+18
 # Counter Values:
 789
-0
 1560
 0
+789
+789
+789
+0
+788
+789
+789
+789
+1559
 0
 0
 0
 0
-25
+0
+36
 
 nvn_vk.c:pq_on
 # Func Hash:
@@ -5900,7 +6010,7 @@ nvn_vk.c:pq_put
 2
 # Counter Values:
 789
-770
+729
 
 nvn_vk.c:pq_take
 # Func Hash:
@@ -5908,15 +6018,15 @@ nvn_vk.c:pq_take
 # Num Counters:
 9
 # Counter Values:
-815
+832
 0
 0
 0
 789
 0
-26
+43
 0
-19
+60
 
 nvn_vk.c:pq_thread
 # Func Hash:
@@ -5926,7 +6036,7 @@ nvn_vk.c:pq_thread
 # Counter Values:
 12
 801
-26
+43
 
 nvn_vk.c:pre_draw
 # Func Hash:
@@ -6094,11 +6204,11 @@ nvn_vk.c:prog_own
 6
 # Counter Values:
 298200
-129846
-129846
-129846
-129846
-129846
+129844
+129844
+129844
+129844
+129844
 
 nvn_vk.c:prog_seen
 # Func Hash:
@@ -6164,7 +6274,7 @@ nvn_vk.c:q_vkBeginCommandBuffer
 # Num Counters:
 13
 # Counter Values:
-912
+1526
 0
 0
 0
@@ -6184,17 +6294,17 @@ nvn_vk.c:q_vkCmdBeginRendering
 # Num Counters:
 11
 # Counter Values:
-2097
+2096
 0
 0
-2097
-2097
+2096
+2096
 0
-2888
+2882
 0
 0
-1311
-1049
+1310
+1048
 
 nvn_vk.c:q_vkCmdBindDescriptorSets
 # Func Hash:
@@ -6211,7 +6321,7 @@ nvn_vk.c:q_vkCmdBindIndexBuffer
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdBindPipeline
@@ -6229,10 +6339,10 @@ nvn_vk.c:q_vkCmdBindVertexBuffers2
 # Num Counters:
 4
 # Counter Values:
-83946
+499110
 0
-83946
-83946
+499110
+499110
 
 nvn_vk.c:q_vkCmdClearColorImage
 # Func Hash:
@@ -6240,7 +6350,7 @@ nvn_vk.c:q_vkCmdClearColorImage
 # Num Counters:
 2
 # Counter Values:
-1
+2
 0
 
 nvn_vk.c:q_vkCmdCopyBufferToImage
@@ -6267,7 +6377,7 @@ nvn_vk.c:q_vkCmdEndRendering
 # Num Counters:
 2
 # Counter Values:
-2097
+2096
 0
 
 nvn_vk.c:q_vkCmdPipelineBarrier2
@@ -6276,7 +6386,7 @@ nvn_vk.c:q_vkCmdPipelineBarrier2
 # Num Counters:
 4
 # Counter Values:
-3350
+3965
 0
 0
 0
@@ -6287,7 +6397,7 @@ nvn_vk.c:q_vkCmdPushConstants
 # Num Counters:
 2
 # Counter Values:
-61046
+396144
 0
 
 nvn_vk.c:q_vkCmdSetBlendConstants
@@ -6296,7 +6406,7 @@ nvn_vk.c:q_vkCmdSetBlendConstants
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetCullMode
@@ -6305,7 +6415,7 @@ nvn_vk.c:q_vkCmdSetCullMode
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetDepthBias
@@ -6314,7 +6424,7 @@ nvn_vk.c:q_vkCmdSetDepthBias
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetDepthBiasEnable
@@ -6323,7 +6433,7 @@ nvn_vk.c:q_vkCmdSetDepthBiasEnable
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetDepthCompareOp
@@ -6332,7 +6442,7 @@ nvn_vk.c:q_vkCmdSetDepthCompareOp
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetDepthTestEnable
@@ -6341,7 +6451,7 @@ nvn_vk.c:q_vkCmdSetDepthTestEnable
 # Num Counters:
 2
 # Counter Values:
-1581
+209338
 0
 
 nvn_vk.c:q_vkCmdSetDepthWriteEnable
@@ -6350,7 +6460,7 @@ nvn_vk.c:q_vkCmdSetDepthWriteEnable
 # Num Counters:
 2
 # Counter Values:
-1840
+209338
 0
 
 nvn_vk.c:q_vkCmdSetFrontFace
@@ -6359,7 +6469,7 @@ nvn_vk.c:q_vkCmdSetFrontFace
 # Num Counters:
 2
 # Counter Values:
-72053
+421820
 0
 
 nvn_vk.c:q_vkCmdSetPrimitiveRestartEnable
@@ -6368,7 +6478,7 @@ nvn_vk.c:q_vkCmdSetPrimitiveRestartEnable
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetPrimitiveTopology
@@ -6377,7 +6487,7 @@ nvn_vk.c:q_vkCmdSetPrimitiveTopology
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetRasterizerDiscardEnable
@@ -6386,7 +6496,7 @@ nvn_vk.c:q_vkCmdSetRasterizerDiscardEnable
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetScissorWithCount
@@ -6395,7 +6505,7 @@ nvn_vk.c:q_vkCmdSetScissorWithCount
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetStencilCompareMask
@@ -6404,7 +6514,7 @@ nvn_vk.c:q_vkCmdSetStencilCompareMask
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetStencilOp
@@ -6413,7 +6523,7 @@ nvn_vk.c:q_vkCmdSetStencilOp
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetStencilReference
@@ -6422,7 +6532,7 @@ nvn_vk.c:q_vkCmdSetStencilReference
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetStencilTestEnable
@@ -6431,7 +6541,7 @@ nvn_vk.c:q_vkCmdSetStencilTestEnable
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetStencilWriteMask
@@ -6440,7 +6550,7 @@ nvn_vk.c:q_vkCmdSetStencilWriteMask
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkCmdSetViewportWithCount
@@ -6449,7 +6559,7 @@ nvn_vk.c:q_vkCmdSetViewportWithCount
 # Num Counters:
 2
 # Counter Values:
-905
+421820
 0
 
 nvn_vk.c:q_vkEndCommandBuffer
@@ -6458,7 +6568,7 @@ nvn_vk.c:q_vkEndCommandBuffer
 # Num Counters:
 2
 # Counter Values:
-912
+1526
 0
 
 nvn_vk.c:qreset
@@ -6467,10 +6577,10 @@ nvn_vk.c:qreset
 # Num Counters:
 4
 # Counter Values:
-4026
-2460
-2460
-2460
+4652
+3082
+3082
+3082
 
 nvn_vk.c:reg_bufview
 # Func Hash:
@@ -6548,7 +6658,7 @@ nvn_vk.c:rp_begin
 2
 # Counter Values:
 1265460
-1259169
+1259172
 
 nvn_vk.c:rp_end_
 # Func Hash:
@@ -6556,17 +6666,17 @@ nvn_vk.c:rp_end_
 # Num Counters:
 14
 # Counter Values:
-10317
+10946
 0
-6291
-0
-0
+6288
 0
 0
-4026
-4026
-4026
-6291
+0
+0
+4658
+4658
+4658
+6288
 0
 0
 0
@@ -6577,22 +6687,22 @@ nvn_vk.c:rp_open
 # Num Counters:
 99
 # Counter Values:
-6291
-8664
-8664
-3933
+6288
+8646
+8646
+3930
 786
 786
 786
 786
 0
-8664
-8664
-8664
-3933
-3933
-3933
-3147
+8646
+8646
+8646
+3930
+3930
+3930
+3144
 0
 0
 0
@@ -6617,15 +6727,15 @@ nvn_vk.c:rp_open
 0
 0
 0
-8664
+8646
 0
 0
 0
-8664
+8646
 0
 0
 0
-8664
+8646
 0
 0
 0
@@ -6633,17 +6743,17 @@ nvn_vk.c:rp_open
 0
 0
 0
-6291
-6291
-6291
+6288
+6288
+6288
 0
 0
 0
-6291
-6291
+6288
+6288
 0
-6291
-6291
+6288
+6288
 0
 0
 0
@@ -6659,16 +6769,16 @@ nvn_vk.c:rp_open
 0
 0
 786
-3933
+3930
 0
 0
-3933
-3147
+3930
+3144
 0
 0
 0
 0
-3933
+3930
 0
 0
 0
@@ -6737,7 +6847,7 @@ nvn_vk.c:rt_view
 # Num Counters:
 28
 # Counter Values:
-14955
+14934
 0
 0
 0
@@ -6745,7 +6855,7 @@ nvn_vk.c:rt_view
 0
 0
 0
-14955
+14934
 0
 0
 0
@@ -6754,17 +6864,17 @@ nvn_vk.c:rt_view
 0
 0
 0
-8649
-8649
-8649
+8646
+8646
+8646
 0
 0
 0
 0
 0
 0
-12597
-14955
+12576
+14934
 
 nvn_vk.c:same_rt
 # Func Hash:
@@ -6880,7 +6990,7 @@ nvn_vk.c:screen_like
 # Num Counters:
 6
 # Counter Values:
-37728
+187854
 0
 0
 0
@@ -6893,9 +7003,9 @@ nvn_vk.c:screen_note
 # Num Counters:
 9
 # Counter Values:
-37728
-37728
-37728
+187854
+187854
+187854
 0
 0
 0
@@ -6929,9 +7039,9 @@ nvn_vk.c:set_for
 
 nvn_vk.c:set_for_
 # Func Hash:
-3018132550318347759
+7404427600733886392
 # Num Counters:
-70
+83
 # Counter Values:
 2486118
 1572
@@ -6979,6 +7089,12 @@ nvn_vk.c:set_for_
 0
 0
 4838616
+300252
+2230668
+300252
+2230668
+2230668
+0
 0
 2511270
 0
@@ -6988,7 +7104,7 @@ nvn_vk.c:set_for_
 1263888
 1263888
 0
-2116686
+2116558
 0
 0
 0
@@ -6996,6 +7112,13 @@ nvn_vk.c:set_for_
 0
 0
 0
+36288
+36288
+36288
+316800
+104544
+104544
+104544
 1656364
 1645796
 1656364
@@ -7011,9 +7134,9 @@ nvn_vk.c:set_from
 12
 # Counter Values:
 838750
-837182
-836376
-2314
+837178
+836372
+2318
 0
 0
 0
@@ -7104,14 +7227,14 @@ nvn_vk.c:sets_bind
 421820
 1265460
 828182
-2460
+3082
 3374560
 2530920
 1657412
-249799
-390915
+250549
+391043
 1656364
-729737
+729609
 0
 1718196
 843640
@@ -7119,9 +7242,9 @@ nvn_vk.c:sets_bind
 
 nvn_vk.c:shader_get
 # Func Hash:
-12837873775820223649
+16637800543916241586
 # Num Counters:
-69
+76
 # Counter Values:
 34527
 517395
@@ -7138,6 +7261,13 @@ nvn_vk.c:shader_get
 1146
 0
 0
+1146
+144
+0
+0
+3
+141
+141
 3
 0
 0
@@ -7222,7 +7352,7 @@ nvn_vk.c:skip_can
 # Num Counters:
 22
 # Counter Values:
-107
+178
 0
 0
 0
@@ -7251,7 +7381,7 @@ nvn_vk.c:skip_new
 # Num Counters:
 5
 # Counter Values:
-107
+178
 3
 0
 0
@@ -7263,8 +7393,8 @@ nvn_vk.c:sop
 # Num Counters:
 2
 # Counter Values:
-12078
-12078
+3796380
+3796380
 
 nvn_vk.c:sp_begin
 # Func Hash:
@@ -7272,11 +7402,11 @@ nvn_vk.c:sp_begin
 # Num Counters:
 6
 # Counter Values:
-4026
-905
-905
+4652
+1519
+1519
 0
-904
+1518
 0
 
 nvn_vk.c:sp_copy
@@ -7285,8 +7415,8 @@ nvn_vk.c:sp_copy
 # Num Counters:
 2
 # Counter Values:
-1189474
-1182774
+2851975
+2844045
 
 nvn_vk.c:sp_end
 # Func Hash:
@@ -7294,8 +7424,8 @@ nvn_vk.c:sp_end
 # Num Counters:
 2
 # Counter Values:
-1161769
-2252
+9414149
+13752
 
 nvn_vk.c:sp_init
 # Func Hash:
@@ -7319,9 +7449,9 @@ nvn_vk.c:sp_publish
 # Num Counters:
 3
 # Counter Values:
-3157
+15271
 0
-2971
+12523
 
 nvn_vk.c:sp_rest
 # Func Hash:
@@ -7329,7 +7459,7 @@ nvn_vk.c:sp_rest
 # Num Counters:
 1
 # Counter Values:
-1190243
+5351390
 
 nvn_vk.c:sp_room
 # Func Hash:
@@ -7337,13 +7467,13 @@ nvn_vk.c:sp_room
 # Num Counters:
 7
 # Counter Values:
-20
+112
 0
 0
-9
+35
 0
 0
-9
+55
 
 nvn_vk.c:sp_submit
 # Func Hash:
@@ -7351,8 +7481,8 @@ nvn_vk.c:sp_submit
 # Num Counters:
 2
 # Counter Values:
-4026
-3121
+4652
+3133
 
 nvn_vk.c:sp_take
 # Func Hash:
@@ -7360,8 +7490,8 @@ nvn_vk.c:sp_take
 # Num Counters:
 2
 # Counter Values:
-1161769
-20
+9414149
+112
 
 nvn_vk.c:sp_thread
 # Func Hash:
@@ -7371,18 +7501,18 @@ nvn_vk.c:sp_thread
 # Counter Values:
 1
 0
-6126
-1190243
-1193215
-1190243
-2972
-2972
+27677
+5351390
+5363885
+5351390
+12495
+12485
 0
-1161778
-1161769
-3
-2252
-3
+9414184
+9414149
+89
+13752
+89
 0
 0
 
@@ -7396,22 +7526,22 @@ nvn_vk.c:split_early
 3
 0
 3
-1270692
-4986
-4986
-4986
-4986
-4986
-4986
-4986
-4986
-4986
-4986
-1183146
-4986
+1270913
+4765
+4765
+4765
+4765
+4765
+4765
+4765
+4765
+4765
+4765
+1168869
+4765
 1275678
-1183146
-1746
+1168869
+899
 
 nvn_vk.c:stage_take
 # Func Hash:
@@ -7420,14 +7550,14 @@ nvn_vk.c:stage_take
 26
 # Counter Values:
 1005
-985
-20
-985
-985
+984
+21
+984
+984
 0
-14
+15
 0
-14
+15
 6
 0
 0
@@ -7452,7 +7582,7 @@ nvn_vk.c:stamp_flush
 # Num Counters:
 2
 # Counter Values:
-10317
+10940
 0
 
 nvn_vk.c:state_apply
@@ -7462,21 +7592,21 @@ nvn_vk.c:state_apply
 16
 # Counter Values:
 1265460
-1049304
-1049304
-1049304
-1049304
-1049304
-1049304
-1049304
-1049304
-1049304
-1261434
-1049304
-1261434
-1261434
+0
+1049293
+0
+1049293
+1049293
+1049293
+1049293
+1049293
+1049293
+1260808
+1049293
+1260808
+1260808
 1265457
-1261434
+1260808
 
 nvn_vk.c:state_init
 # Func Hash:
@@ -7577,133 +7707,133 @@ nvn_vk.c:state_set
 # Num Counters:
 127
 # Counter Values:
-216156
-4026
-185496
-185496
+1265460
+4652
+1234020
+1234020
 0
 0
-216156
-216156
-216156
-0
-0
-0
-0
-0
-216156
-216156
-216156
-0
-216156
-216156
-37728
-37728
-216156
-216156
-4026
-4026
-0
-4026
+1265460
+1265460
+1265460
 0
 0
 0
 0
 0
+1265460
+1265460
+1265460
 0
-4026
+1265460
+1265460
+187854
+187854
+1265460
+1265460
+1265460
+1265460
 0
-4026
-0
-4026
-0
-107682
-216156
-147768
-185496
-147768
-147768
-147768
+1265460
 0
 0
 0
 0
 0
 0
-37728
+1265460
 0
-37728
-37728
-185496
-37728
+1265460
 0
+1265460
 0
-0
-0
-0
-0
-185496
-147768
-0
-4026
-0
-4026
-4026
-4026
-4026
-212130
-212130
-216156
-212130
-4026
-4026
-0
-0
-4026
-4026
-4026
-212130
-212130
-216156
-212130
-4026
-0
-4026
-4026
-4026
-212130
-212130
-216156
-212130
-4026
-0
-4026
-4026
-4026
-212130
-212130
-216156
-212130
-4026
+629586
+1265460
+1024158
+1234020
+1024158
+1024158
+1024158
 0
 0
 0
 0
 0
 0
-216156
-216156
-4026
-4026
-4026
-4026
-212130
-212130
-216156
-212130
-216156
-216156
-4026
+209862
+0
+209862
+209862
+1234020
+209862
+0
+0
+0
+0
+0
+0
+1234020
+1024158
+0
+1265460
+0
+1265460
+1265460
+1265460
+1265460
+1260808
+0
+1265460
+1260808
+1265460
+1265460
+0
+0
+1265460
+1265460
+1265460
+1260808
+0
+1265460
+1260808
+1265460
+0
+1265460
+1265460
+1265460
+1260808
+0
+1265460
+1260808
+1265460
+0
+1265460
+1265460
+1265460
+1260808
+0
+1265460
+1260808
+1265460
+0
+0
+0
+0
+0
+0
+1265460
+1265460
+1265460
+1265460
+1265460
+1265460
+1260808
+0
+1265460
+1260808
+1265460
+1265460
+1265460
 
 nvn_vk.c:stencil_writes
 # Func Hash:
@@ -7724,7 +7854,7 @@ nvn_vk.c:sub_of
 # Num Counters:
 7
 # Counter Values:
-28521
+28479
 0
 0
 0
@@ -7738,10 +7868,10 @@ nvn_vk.c:sub_submit
 # Num Counters:
 8
 # Counter Values:
-4026
-20
+4652
+21
 0
-20
+21
 0
 0
 0
@@ -7758,35 +7888,35 @@ nvn_vk.c:sup_find
 1218
 342
 0
-219558
-220776
-219558
-220776
-220776
+220737
+221955
+220737
+221955
+221955
 1218
 1218
 1218
-11382
+11496
 1218
-39789
-11382
-219558
-220776
-219558
-220776
-220776
+40017
+11496
+220737
+221955
+220737
+221955
+221955
 0
-11382
+11496
 0
-39789
-11382
+40017
+11496
 0
 0
-93384
-93384
-93384
-93384
-93384
+93612
+93612
+93612
+93612
+93612
 1218
 1218
 1218
@@ -7799,10 +7929,10 @@ nvn_vk.c:tex_ext
 # Num Counters:
 4
 # Counter Values:
-12597
+12576
 0
-6291
-6291
+6288
+6288
 
 nvn_vk.c:tid_of
 # Func Hash:
@@ -7810,8 +7940,8 @@ nvn_vk.c:tid_of
 # Num Counters:
 2
 # Counter Values:
-7349886
-7212336
+7454430
+7313520
 
 nvn_vk.c:time_close
 # Func Hash:
@@ -7819,8 +7949,8 @@ nvn_vk.c:time_close
 # Num Counters:
 2
 # Counter Values:
-6291
-6291
+6288
+6288
 
 nvn_vk.c:time_copy_end
 # Func Hash:
@@ -7828,7 +7958,7 @@ nvn_vk.c:time_copy_end
 # Num Counters:
 2
 # Counter Values:
-14346
+15598
 0
 
 nvn_vk.c:time_draw
@@ -7847,8 +7977,8 @@ nvn_vk.c:time_open
 # Num Counters:
 4
 # Counter Values:
-6291
-6291
+6288
+6288
 0
 0
 
@@ -7858,8 +7988,8 @@ nvn_vk.c:time_read
 # Num Counters:
 26
 # Counter Values:
-4026
-4026
+4652
+4652
 0
 0
 0
@@ -7891,13 +8021,13 @@ nvn_vk.c:time_start
 # Num Counters:
 11
 # Counter Values:
-4026
+4652
 3
 0
 0
 0
 0
-4026
+4652
 0
 0
 0
@@ -7905,18 +8035,29 @@ nvn_vk.c:time_start
 
 nvn_vk.c:time_view
 # Func Hash:
-2237345981073372109
+8353999519716829665
 # Num Counters:
-11
+10
 # Counter Values:
-37728
+187854
 0
 0
 0
 0
+187854
 0
-37728
 0
+0
+0
+
+nvn_vk.c:tj_do
+# Func Hash:
+15361234283415903915
+# Num Counters:
+5
+# Counter Values:
+1656
+1656
 0
 0
 0
@@ -7946,18 +8087,19 @@ nvn_vk.c:tj_gob
 # Num Counters:
 4
 # Counter Values:
-3123
-18371
-53634
+3131
+18264
+53247
 0
 
 nvn_vk.c:tj_level
 # Func Hash:
-13590224863239285935
+911441106147497555
 # Num Counters:
-12
+13
 # Counter Values:
 1080
+0
 0
 1068
 1644
@@ -7972,12 +8114,13 @@ nvn_vk.c:tj_level
 
 nvn_vk.c:tj_on
 # Func Hash:
-12790199859917017615
+9259379169547030216
 # Num Counters:
-12
+13
 # Counter Values:
 1017
 1014
+0
 0
 0
 0
@@ -7996,13 +8139,13 @@ nvn_vk.c:tj_rows
 10
 # Counter Values:
 1656
-1907
+1908
 1620
-1506
-12048
-1505
-1507
-1507
+1515
+12120
+1515
+1515
+1515
 0
 1620
 
@@ -8032,8 +8175,8 @@ nvn_vk.c:tj_wait
 # Num Counters:
 4
 # Counter Values:
-4026
-4026
+4652
+4652
 0
 0
 
@@ -8053,14 +8196,14 @@ nvn_vk.c:trace_start
 # Num Counters:
 12
 # Counter Values:
-4026
+4652
 3
 0
 0
 0
 0
 0
-4026
+4652
 0
 0
 0
@@ -8072,10 +8215,10 @@ nvn_vk.c:treg_at
 # Num Counters:
 4
 # Counter Values:
-146343
-146343
-146343
-146343
+250887
+247527
+247527
+247527
 
 nvn_vk.c:ucb_addr
 # Func Hash:
@@ -8092,7 +8235,7 @@ nvn_vk.c:unread_on
 # Num Counters:
 4
 # Counter Values:
-6291
+6288
 3
 0
 0
@@ -8103,8 +8246,8 @@ nvn_vk.c:up_cb
 # Num Counters:
 5
 # Counter Values:
-2025
-20
+2028
+21
 0
 0
 0
@@ -8115,7 +8258,7 @@ nvn_vk.c:up_end
 # Num Counters:
 4
 # Counter Values:
-20
+21
 0
 0
 0
@@ -8239,62 +8382,62 @@ nvn_vk.c:vec_patch
 0
 0
 0
-5258832
+5260470
 0
-5258832
-5258832
+5260470
+5260470
 0
-12132
-55932
-12132
+12246
+56160
+12246
 0
-12132
+12246
 0
-43800
-12132
+43914
+12246
 827295
 816600
 156
 1440
-711678
-27744
+711792
+27858
 683934
 683934
-3152718
-2406882
-2579193
-2406882
-2602104
-2579193
-2710845
-2602104
-2761686
-2710845
-3028734
-2761686
-4475490
-3028734
-4475760
-4475490
-1012446
-1012446
-1374972
-1012446
-40404
-5243073
-5218428
-5248254
-5243073
-5248629
-5248254
-5255712
-5248629
+3153063
+2408292
+2580603
+2408292
+2603514
+2580603
+2712255
+2603514
+2763096
+2712255
+3030144
+2763096
+4477014
+3030144
+4477284
+4477014
+1012677
+1012677
+1375203
+1012677
+40779
+5244567
+5219691
+5249748
+5244567
+5250123
+5249748
+5257350
+5250123
 7179
 7179
 7179
-711678
-704499
-704499
+711792
+704613
+704613
 72204
 7179
 5217
@@ -8389,12 +8532,12 @@ nvn_vk.c:vec_patch
 0
 0
 0
-1156011
-213
-213
-213
-2379
-213
+1156887
+306
+306
+306
+2472
+306
 375
 750
 375
@@ -8405,20 +8548,20 @@ nvn_vk.c:vec_patch
 0
 0
 0
-162
+69
 546
 171
 0
-1156011
+1156887
 375
-28218
-27843
-27843
-27843
-27843
-27843
-27843
-24378
+28320
+27945
+27945
+27945
+27945
+27945
+27945
+24480
 375
 0
 0
@@ -8431,18 +8574,18 @@ nvn_vk.c:vec_patch
 0
 546
 0
-120525
-121071
-120525
+121383
+121929
+121383
 546
 1092
 546
-22233
+22335
 1092
 0
 717
 375
-162
+69
 0
 0
 0
@@ -8467,20 +8610,20 @@ nvn_vk.c:vec_patch
 705
 44382
 43698
-144150
+144201
 70464
-19092
-941397
-922305
+19194
+942222
+923028
 0
 10173
 0
-233706
+233859
 10173
-233706
-233706
+233859
+233859
 10497
-326325
+326376
 10497
 10497
 10497
@@ -8629,9 +8772,9 @@ nvn_vk.c:vec_sum
 
 nvn_vk.c:view_look
 # Func Hash:
-11045409354535201244
+7842434244892048082
 # Num Counters:
-107
+112
 # Counter Values:
 282540
 137550
@@ -8734,6 +8877,11 @@ nvn_vk.c:view_look
 0
 0
 0
+0
+0
+0
+0
+0
 969
 969
 969
@@ -8743,9 +8891,9 @@ nvn_vk.c:view_look
 
 nvn_vk.c:vk_start
 # Func Hash:
-13086487290473616139
+11464393872379440971
 # Num Counters:
-331
+347
 # Counter Values:
 3
 0
@@ -8827,6 +8975,8 @@ nvn_vk.c:vk_start
 3
 3
 0
+3
+0
 0
 3
 288
@@ -8853,6 +9003,8 @@ nvn_vk.c:vk_start
 0
 0
 0
+3
+3
 0
 0
 0
@@ -9043,6 +9195,18 @@ nvn_vk.c:vk_start
 0
 0
 0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+3
 0
 0
 0
@@ -9154,9 +9318,60 @@ nvn_vk.c:wait_fence
 0
 786
 786
-1480
+1523
 0
 0
+
+nvn_vk.c:whole_check
+# Func Hash:
+14006249682078987796
+# Num Counters:
+32
+# Counter Values:
+104544
+6426
+98118
+98118
+98118
+98118
+0
+0
+0
+98118
+0
+0
+0
+0
+0
+0
+98118
+98118
+0
+7392
+0
+0
+0
+72
+0
+0
+72
+0
+0
+0
+0
+0
+
+nvn_vk.c:whole_on
+# Func Hash:
+2934762133836888
+# Num Counters:
+5
+# Counter Values:
+37434
+3
+0
+0
+3
 
 nvn_vk.c:whole_passes
 # Func Hash:
@@ -9166,6 +9381,571 @@ nvn_vk.c:whole_passes
 # Counter Values:
 1265466
 3
+
+nvn_vk.c:whole_patch
+# Func Hash:
+5056642533553478243
+# Num Counters:
+519
+# Counter Values:
+1146
+1146
+1146
+3948693
+0
+3948693
+3948693
+0
+15687
+3933006
+3933006
+597
+0
+549
+549
+0
+3484182
+23688
+3376032
+23688
+2534520
+2841693
+2944353
+2841693
+3421458
+2944353
+3421905
+3421458
+1915719
+1915719
+1915749
+1915719
+1915749
+1915749
+1915749
+1923426
+1915749
+1951383
+1923426
+1951383
+1951383
+2519814
+1951383
+2800176
+2519814
+0
+0
+30
+0
+549
+1098
+549
+1098
+1098
+549
+549
+549
+1107
+2910
+1107
+0
+1107
+0
+549
+1107
+549
+568431
+560658
+0
+549
+549
+3484182
+15687
+15687
+15687
+231
+15687
+15687
+15918
+15918
+15918
+15687
+15687
+15687
+15687
+15687
+15687
+15687
+15687
+231
+15687
+15687
+15687
+15687
+15687
+15687
+15687
+231
+231
+231
+15687
+231
+15687
+15687
+15687
+15687
+0
+15687
+15687
+15687
+0
+15687
+15687
+15687
+15687
+0
+231
+231
+231
+144
+583782
+97284
+97668
+97284
+131370
+97668
+32997
+461037
+453501
+476952
+461037
+478359
+476952
+169644
+169644
+124989
+124989
+124989
+124989
+124989
+169644
+124989
+124989
+124989
+124989
+86763
+23331
+23331
+23331
+7251
+189843
+189843
+195717
+189843
+7251
+18312
+18312
+13917
+4395
+18312
+18312
+18312
+0
+0
+4395
+4395
+4395
+0
+0
+0
+0
+1989
+4566
+4566
+396996
+33702
+8151
+128067
+127689
+396996
+43734
+288
+1167564
+173526
+173526
+390414
+640248
+603624
+640248
+640248
+651996
+640248
+654750
+651996
+390414
+15876
+0
+0
+3096
+583782
+508038
+508164
+509418
+508164
+530511
+509418
+530541
+530511
+540720
+530541
+541545
+540720
+541650
+541545
+550080
+541650
+73050
+126
+53268
+3003
+101061
+505035
+482721
+210069
+33702
+210069
+166335
+231
+231
+3484182
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+405
+34254
+34398
+34254
+144
+144
+5775
+144
+32670
+5775
+0
+0
+144
+549672
+231
+0
+231
+231
+231
+462
+462
+462
+231
+231
+231
+231
+231
+231
+231
+0
+231
+231
+231
+0
+231
+231
+231
+231
+231
+231
+231
+231
+231
+231
+231
+231
+87
+87
+87
+0
+0
+231
+231
+231
+54465
+0
+0
+0
+444
+0
+444
+444
+87
+87
+87
+0
+0
+0
+231
+231
+231
+231
+54465
+0
+438
+0
+231
+0
+0
+231
+231
+231
+0
+0
+0
+231
+0
+857322
+375
+265293
+375
+592434
+592029
+87
+264744
+87
+628311
+628425
+628311
+270
+270
+810
+540
+0
+810
+540
+184149
+444162
+443892
+1487805
+114
+1487805
+114
+114
+406560
+342
+583782
+0
+144
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+144
+231
+17610
+462
+13071
+462
+144
+144
+0
+231
+231
+231
+0
+231
+0
+0
+0
+0
+234
+8139
+234
+8139
+8139
+583782
+575643
+351
+245955
+351
+337824
+337593
+507468
+337824
+231
+0
+231
+231
+231
+462
+462
+462
+231
+231
+231
+231
+231
+231
+231
+87
+0
+318
+318
+318
+0
+318
+318
+318
+318
+0
+0
+0
+231
+231
+0
+0
+0
+0
+231
+231
+231
+231
+231
+231
+17610
+231
+231
+231
+462
+231
+13071
+462
+549
+
+nvn_vk.c:whole_samp
+# Func Hash:
+1613119248567583019
+# Num Counters:
+5
+# Counter Values:
+300252
+3
+0
+0
+0
+
+nvn_vk.c:wn_int
+# Func Hash:
+8264007665730686866
+# Num Counters:
+20
+# Counter Values:
+902031
+836649
+835983
+844551
+836649
+857565
+844551
+863541
+857565
+876357
+863541
+876393
+876357
+886752
+876393
+900243
+900789
+900243
+114792
+13491
 
 nvn_vk.c:writes
 # Func Hash:
@@ -9181,7 +9961,7 @@ nvn_vk.c:x_vkBeginCommandBuffer
 # Num Counters:
 5
 # Counter Values:
-912
+1526
 0
 0
 0
@@ -9193,9 +9973,9 @@ nvn_vk.c:x_vkCmdBeginRendering
 # Num Counters:
 3
 # Counter Values:
-2097
-1311
-1049
+2096
+1310
+1048
 
 nvn_vk.c:x_vkCmdBindDescriptorSets
 # Func Hash:
@@ -9212,7 +9992,7 @@ nvn_vk.c:x_vkCmdBindIndexBuffer
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdBindPipeline
 # Func Hash:
@@ -9228,10 +10008,10 @@ nvn_vk.c:x_vkCmdBindVertexBuffers2
 # Num Counters:
 4
 # Counter Values:
-83946
-83946
-83946
-83946
+499110
+499110
+499110
+499110
 
 nvn_vk.c:x_vkCmdClearColorImage
 # Func Hash:
@@ -9239,7 +10019,7 @@ nvn_vk.c:x_vkCmdClearColorImage
 # Num Counters:
 1
 # Counter Values:
-1
+2
 
 nvn_vk.c:x_vkCmdCopyBufferToImage
 # Func Hash:
@@ -9263,7 +10043,7 @@ nvn_vk.c:x_vkCmdEndRendering
 # Num Counters:
 1
 # Counter Values:
-2097
+2096
 
 nvn_vk.c:x_vkCmdPipelineBarrier2
 # Func Hash:
@@ -9271,7 +10051,7 @@ nvn_vk.c:x_vkCmdPipelineBarrier2
 # Num Counters:
 1
 # Counter Values:
-3350
+3965
 
 nvn_vk.c:x_vkCmdPushConstants
 # Func Hash:
@@ -9279,7 +10059,7 @@ nvn_vk.c:x_vkCmdPushConstants
 # Num Counters:
 1
 # Counter Values:
-61046
+396144
 
 nvn_vk.c:x_vkCmdSetBlendConstants
 # Func Hash:
@@ -9287,7 +10067,7 @@ nvn_vk.c:x_vkCmdSetBlendConstants
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetCullMode
 # Func Hash:
@@ -9295,7 +10075,7 @@ nvn_vk.c:x_vkCmdSetCullMode
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetDepthBias
 # Func Hash:
@@ -9303,7 +10083,7 @@ nvn_vk.c:x_vkCmdSetDepthBias
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetDepthBiasEnable
 # Func Hash:
@@ -9311,7 +10091,7 @@ nvn_vk.c:x_vkCmdSetDepthBiasEnable
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetDepthCompareOp
 # Func Hash:
@@ -9319,7 +10099,7 @@ nvn_vk.c:x_vkCmdSetDepthCompareOp
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetDepthTestEnable
 # Func Hash:
@@ -9327,7 +10107,7 @@ nvn_vk.c:x_vkCmdSetDepthTestEnable
 # Num Counters:
 1
 # Counter Values:
-1581
+209338
 
 nvn_vk.c:x_vkCmdSetDepthWriteEnable
 # Func Hash:
@@ -9335,7 +10115,7 @@ nvn_vk.c:x_vkCmdSetDepthWriteEnable
 # Num Counters:
 1
 # Counter Values:
-1840
+209338
 
 nvn_vk.c:x_vkCmdSetFrontFace
 # Func Hash:
@@ -9343,7 +10123,7 @@ nvn_vk.c:x_vkCmdSetFrontFace
 # Num Counters:
 1
 # Counter Values:
-72053
+421820
 
 nvn_vk.c:x_vkCmdSetPrimitiveRestartEnable
 # Func Hash:
@@ -9351,7 +10131,7 @@ nvn_vk.c:x_vkCmdSetPrimitiveRestartEnable
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetPrimitiveTopology
 # Func Hash:
@@ -9359,7 +10139,7 @@ nvn_vk.c:x_vkCmdSetPrimitiveTopology
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetRasterizerDiscardEnable
 # Func Hash:
@@ -9367,7 +10147,7 @@ nvn_vk.c:x_vkCmdSetRasterizerDiscardEnable
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetScissorWithCount
 # Func Hash:
@@ -9375,7 +10155,7 @@ nvn_vk.c:x_vkCmdSetScissorWithCount
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetStencilCompareMask
 # Func Hash:
@@ -9383,7 +10163,7 @@ nvn_vk.c:x_vkCmdSetStencilCompareMask
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetStencilOp
 # Func Hash:
@@ -9391,7 +10171,7 @@ nvn_vk.c:x_vkCmdSetStencilOp
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetStencilReference
 # Func Hash:
@@ -9399,7 +10179,7 @@ nvn_vk.c:x_vkCmdSetStencilReference
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetStencilTestEnable
 # Func Hash:
@@ -9407,7 +10187,7 @@ nvn_vk.c:x_vkCmdSetStencilTestEnable
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetStencilWriteMask
 # Func Hash:
@@ -9415,7 +10195,7 @@ nvn_vk.c:x_vkCmdSetStencilWriteMask
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkCmdSetViewportWithCount
 # Func Hash:
@@ -9423,7 +10203,7 @@ nvn_vk.c:x_vkCmdSetViewportWithCount
 # Num Counters:
 1
 # Counter Values:
-905
+421820
 
 nvn_vk.c:x_vkEndCommandBuffer
 # Func Hash:
@@ -9431,7 +10211,7 @@ nvn_vk.c:x_vkEndCommandBuffer
 # Num Counters:
 4
 # Counter Values:
-912
+1526
 0
 0
 0
@@ -9442,7 +10222,7 @@ nvn_vk.c:xfer_
 # Num Counters:
 2
 # Counter Values:
-3
+6
 0
 
 nvn_vk.c:zeq_on
@@ -9451,7 +10231,7 @@ nvn_vk.c:zeq_on
 # Num Counters:
 3
 # Counter Values:
-1087032
+1259155
 3
 0
 
@@ -9482,7 +10262,7 @@ own_prog_record
 # Num Counters:
 12
 # Counter Values:
-168354
+168356
 0
 0
 0
@@ -9509,8 +10289,8 @@ pc_dlsym
 # Num Counters:
 2
 # Counter Values:
-1125
-1122
+3
+0
 
 pc_mmap
 # Func Hash:
@@ -9576,13 +10356,34 @@ uncompress
 
 vk_selftest
 # Func Hash:
-3346129643842516169
+18271780627414446769
 # Num Counters:
-64
+85
 # Counter Values:
 3
 0
 3
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
 0
 0
 0

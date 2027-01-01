@@ -53,7 +53,7 @@
     F(vkCreateCommandPool) F(vkResetCommandPool) F(vkAllocateCommandBuffers) F(vkBeginCommandBuffer) F(vkEndCommandBuffer) F(vkQueueSubmit2) F(vkCmdPipelineBarrier2) F(vkCmdCopyBuffer) \
     F(vkCmdFillBuffer) F(vkCmdUpdateBuffer) F(vkCmdCopyBufferToImage) F(vkCmdCopyImageToBuffer) F(vkCmdCopyImage) F(vkCmdBlitImage) F(vkCmdResolveImage) F(vkCmdBeginRendering) \
     F(vkCmdEndRendering) F(vkCmdClearAttachments) F(vkCmdClearColorImage) F(vkCmdClearDepthStencilImage) \
-    F(vkCreateShaderModule) F(vkDestroyShaderModule) F(vkCreatePipelineCache) F(vkGetPipelineCacheData) F(vkCreatePipelineLayout) F(vkCmdPushConstants) F(vkCreateGraphicsPipelines) F(vkCreateComputePipelines) F(vkCreateSampler) \
+    F(vkCreateShaderModule) F(vkDestroyShaderModule) F(vkDestroyPipeline) F(vkCreatePipelineCache) F(vkGetPipelineCacheData) F(vkCreatePipelineLayout) F(vkCmdPushConstants) F(vkCreateGraphicsPipelines) F(vkCreateComputePipelines) F(vkCreateSampler) \
     F(vkCreateBufferView) F(vkCreateDescriptorSetLayout) F(vkCreateDescriptorPool) F(vkResetDescriptorPool) F(vkAllocateDescriptorSets) F(vkUpdateDescriptorSets) F(vkCreateDescriptorUpdateTemplate) F(vkUpdateDescriptorSetWithTemplate) F(vkCmdBindPipeline) F(vkCmdBindDescriptorSets) \
     F(vkCmdBindVertexBuffers2) F(vkCmdBindIndexBuffer) F(vkCmdDraw) F(vkCmdDrawIndexed) F(vkCmdDrawIndirect) F(vkCmdDrawIndexedIndirect) F(vkCmdDrawIndirectCount) F(vkCmdDrawIndexedIndirectCount) F(vkCmdDispatch) \
     F(vkCmdDispatchIndirect) F(vkCmdSetViewportWithCount) F(vkCmdSetScissorWithCount) F(vkCmdSetCullMode) F(vkCmdSetFrontFace) F(vkCmdSetPrimitiveTopology) F(vkCmdSetPrimitiveRestartEnable) \
@@ -66,6 +66,9 @@ VK_FUNCS(F)
 #ifndef _WIN32
 static PFN_vkGetMemoryFdKHR vkGetMemoryFdKHR;
 #endif
+static PFN_vkGetMemoryHostPointerPropertiesEXT p_host_ptr; static int g_pool_host;   // the GPU takes the game's own memory (VK_EXT_external_memory_host) and not the game the GPU's
+#include "bcconv.h"
+static int g_bcx;   // see fmt_vk
 static VkPhysicalDevice g_pd; static VkDevice g_dev; static VkQueue g_q; static uint32_t g_qfam; static VkSemaphore g_tl; static pthread_mutex_t g_qmu = PTHREAD_MUTEX_INITIALIZER;   // g_qmu: one thread at a time on the queue
 static VkPhysicalDeviceMemoryProperties g_mp; static VkPhysicalDeviceProperties g_props; static PFN_vkGetPhysicalDeviceFormatProperties g_fmtprops;
 static VkPhysicalDeviceFeatures g_feat; static VkPhysicalDeviceVulkan12Features g_f12; static VkPhysicalDeviceVulkan12Properties g_props12; static uint32_t g_sg_ops; static uint32_t g_sg_min;
@@ -150,23 +153,29 @@ static void vk_start(void) {
     f12.bufferDeviceAddressCaptureReplay = 0; f12.bufferDeviceAddressMultiDevice = 0; f11.protectedMemory = 0;
     float pr = 1; VkDeviceQueueCreateInfo qc = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = g_qfam, .queueCount = 1, .pQueuePriorities = &pr};
 #ifdef _WIN32
-    const char *ex[5] = {"VK_EXT_external_memory_host"};
+    const char *ex[6] = {"VK_EXT_external_memory_host"}; int host_ext = 1; g_pool_host = 1;
 #else
-    const char *ex[5] = {"VK_KHR_external_memory_fd"};
+    const char *ex[6]; int host_ext = 0;   // memory shared with the game: the GPU's, mapped where the game has its own, or where a driver gives none out the game's
+    { G(vkEnumerateDeviceExtensionProperties); uint32_t m = 0, k = 0; int fd = 0; vkEnumerateDeviceExtensionProperties(g_pd, NULL, &m, NULL); VkExtensionProperties *dp = calloc(m + 1, sizeof *dp); if (dp) vkEnumerateDeviceExtensionProperties(g_pd, NULL, &m, dp);
+        for (uint32_t i = 0; dp && i < m; i++) { fd |= !strcmp(dp[i].extensionName, "VK_KHR_external_memory_fd"); host_ext |= !strcmp(dp[i].extensionName, "VK_EXT_external_memory_host"); } free(dp);
+        const char *e = getenv("DM_VK_POOL"); g_pool_host = host_ext && (!fd || (e && !strcmp(e, "host"))); if (!fd && !host_ext) die("[vk] the driver cannot share memory with the game (external_memory_fd, external_memory_host)");
+        if (fd) ex[k++] = "VK_KHR_external_memory_fd"; if (host_ext) ex[k++] = "VK_EXT_external_memory_host"; for (; k < 2; k++) ex[k] = ex[0]; VLOG("memory shared with the game: %s%s", g_pool_host ? "the game's" : "the GPU's", fd && host_ext ? ", the other way is there too" : ""); }
 #endif
-    uint32_t nex = 1; if (sf == 2) { G(vkEnumerateDeviceExtensionProperties); uint32_t m = 0; vkEnumerateDeviceExtensionProperties(g_pd, NULL, &m, NULL); VkExtensionProperties *dp = calloc(m + 1, sizeof *dp);
+    uint32_t nex = 1 + (host_ext && strcmp(ex[0], "VK_EXT_external_memory_host")); if (sf == 2) { G(vkEnumerateDeviceExtensionProperties); uint32_t m = 0; vkEnumerateDeviceExtensionProperties(g_pd, NULL, &m, NULL); VkExtensionProperties *dp = calloc(m + 1, sizeof *dp);
         if (dp) { vkEnumerateDeviceExtensionProperties(g_pd, NULL, &m, dp); for (uint32_t i = 0; i < m; i++) if (!strcmp(dp[i].extensionName, "VK_KHR_swapchain")) { ex[nex++] = "VK_KHR_swapchain"; g_can_window = 1; break; }
             for (uint32_t i = 0; i < m && g_can_window && pace_fps(); i++) if (!strcmp(dp[i].extensionName, "VK_GOOGLE_display_timing")) { ex[nex++] = "VK_GOOGLE_display_timing"; g_can_pace = 1; break; } free(dp); } }
     { G(vkEnumerateDeviceExtensionProperties); uint32_t m = 0; vkEnumerateDeviceExtensionProperties(g_pd, NULL, &m, NULL); VkExtensionProperties *dp = calloc(m + 1, sizeof *dp); const char *e = getenv("DM_VK_ZLOAD"); int no = e && *e == '0';   // see RO_N
         if (dp) { vkEnumerateDeviceExtensionProperties(g_pd, NULL, &m, dp); for (uint32_t i = 0; i < m && !no; i++) if (!strcmp(dp[i].extensionName, "VK_EXT_load_store_op_none")) { ex[nex++] = "VK_EXT_load_store_op_none"; g_load_none = 1; break; } free(dp); }
         VLOG("a depth that no draw of a pass tests is %s (DM_VK_ZLOAD)", g_load_none ? "not loaded" : no ? "loaded" : "loaded: the driver has no way to leave it out"); }
     VkDeviceCreateInfo dc = {VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &ft, .queueCreateInfoCount = 1, .pQueueCreateInfos = &qc, .enabledExtensionCount = nex, .ppEnabledExtensionNames = ex};
-    CK(vkCreateDevice(g_pd, &dc, NULL, &g_dev)); g_feat = ft.features; g_f12 = f12; g_demote_dev = f13.shaderDemoteToHelperInvocation;
+    CK(vkCreateDevice(g_pd, &dc, NULL, &g_dev)); g_feat = ft.features;
+    { const char *e = getenv("DM_VK_NOBC"); int no = e ? atoi(e) : 0; if (no || !g_feat.textureCompressionBC) { bcx_astc = g_feat.textureCompressionASTC_LDR && no != 2; g_bcx = 1; VLOG("this GPU reads no BC textures: they are converted to %s", bcx_astc ? "ASTC" : "plain colours, which takes four times the memory"); } } g_f12 = f12; g_demote_dev = f13.shaderDemoteToHelperInvocation;
 #define F(n) n = (PFN_##n)vkGetDeviceProcAddr(g_dev, #n); if (!n) die("[vk] %s is missing", #n);
     VK_FUNCS(F)
 #ifndef _WIN32
-    F(vkGetMemoryFdKHR)
+    if (!strcmp(ex[0], "VK_KHR_external_memory_fd")) { F(vkGetMemoryFdKHR) }
 #endif
+    if (host_ext) { p_host_ptr = (PFN_vkGetMemoryHostPointerPropertiesEXT)vkGetDeviceProcAddr(g_dev, "vkGetMemoryHostPointerPropertiesEXT"); if (!p_host_ptr && g_pool_host) die("[vk] vkGetMemoryHostPointerPropertiesEXT is missing"); }
     if (g_can_window) { WIN_FUNCS(F) }
     if (g_can_pace) { p_refresh = (PFN_vkGetRefreshCycleDurationGOOGLE)vkGetDeviceProcAddr(g_dev, "vkGetRefreshCycleDurationGOOGLE"); p_shown = (PFN_vkGetPastPresentationTimingGOOGLE)vkGetDeviceProcAddr(g_dev, "vkGetPastPresentationTimingGOOGLE"); if (!p_refresh || !p_shown) g_can_pace = 0; }
     if (pace_fps()) VLOG("frames are given their time on the screen, %u a second: %s (DM_VK_PACE)", pace_fps(), g_can_pace ? "yes" : "no, the driver cannot");
@@ -188,7 +197,7 @@ static int log_level(void) { static int v = -1; if (v < 0) { const char *e = get
 typedef struct imem { struct chunk *c; VkDeviceMemory own; uint64_t off, size; } imem;
 typedef struct dead { struct dead *next; uint64_t fence; VkBuffer buf; VkDeviceMemory mem; VkImage img; VkImageView view; VkBufferView bv; imem im; void *host[2]; } dead;
 static dead *g_dead;   // under g_mu
-static void imem_free(imem *m);
+static void imem_free(imem *m), mem_room(void);
 // What a kept descriptor set may name and is on its way out (sets.inc): once it is destroyed the driver may give its handle to something else, and the sets with it have to be gone by then. Written under g_mu
 enum { NGONE = 4096 }; static struct { _Atomic uint64_t h; _Atomic int view; } g_gone[NGONE]; static _Atomic uint64_t g_ngone;
 static void gone_note(uint64_t h, int view) { uint64_t n = atomic_load_explicit(&g_ngone, memory_order_relaxed); atomic_store_explicit(&g_gone[n % NGONE].h, h, memory_order_relaxed); atomic_store_explicit(&g_gone[n % NGONE].view, view, memory_order_relaxed); atomic_store_explicit(&g_ngone, n + 1, memory_order_release); }
@@ -211,6 +220,15 @@ static void dead_sweep(uint64_t done) {
 }
 
 // ================= Memory pools =================
+// Memory from the driver. Refused: what the GPU is done with is given back first, and empty pieces, then it is asked again; a game that would end here goes on after a pause. No lock but g_pnew_mu held.
+// DM_VK_TEST_OOM=<n> (test): every n-th is refused once
+static VkResult mem_get(const VkMemoryAllocateInfo *ma, VkDeviceMemory *m) {
+    static int every = -1; static _Atomic int count; if (every < 0) { const char *e = getenv("DM_VK_TEST_OOM"); every = e ? atoi(e) : 0; }
+    VkResult r = every > 0 && atomic_fetch_add(&count, 1) % every == every - 1 ? VK_ERROR_OUT_OF_DEVICE_MEMORY : vkAllocateMemory(g_dev, ma, NULL, m);
+    for (int i = 0; i < 4 && (r == VK_ERROR_OUT_OF_DEVICE_MEMORY || r == VK_ERROR_OUT_OF_HOST_MEMORY); i++) {
+        RED_FEW(12, "%llu MB of memory refused (%d): making room, try %d", (unsigned long long)(ma->allocationSize >> 20), (int)r, i + 1); mem_room(); if (i) { struct timespec t = {0, 100000000 * i}; nanosleep(&t, NULL); } r = vkAllocateMemory(g_dev, ma, NULL, m); }
+    return r;
+}
 typedef struct block { uintptr_t lo, hi; VkBuffer buf; VkDeviceMemory mem; VkDeviceAddress va; int live; uint64_t id; } block;   // id: never given twice, as a handle may be
 typedef struct { const uint8_t *mem; uint64_t size; block *b; } pool_ent;
 static pthread_mutex_t g_pmu = PTHREAD_MUTEX_INITIALIZER, g_pnew_mu = PTHREAD_MUTEX_INITIALIZER;   // the tables; one pool made at a time (taken first)
@@ -222,35 +240,39 @@ static void blk_changed(void) { atomic_fetch_add_explicit(&g_blk_ver, 1, memory_
 static int blk_after(uintptr_t a) { int lo = 0, hi = g_nblk; while (lo < hi) { int m = (lo + hi) / 2; if (g_blk[m]->hi > a) hi = m; else lo = m + 1; } return lo; }   // the first block ending past a
 static block *blk_at(uintptr_t a) { int i = blk_after(a); return i < g_nblk && g_blk[i]->lo <= a ? g_blk[i] : NULL; }
 static void blk_drop(int i) { g_blk_drops++; block *b = g_blk[i]; memmove(g_blk + i, g_blk + i + 1, (size_t)(--g_nblk - i) * sizeof *g_blk); g_blk_bytes -= b->hi - b->lo; bury((dead){.buf = b->buf, .mem = b->mem}); free(b); }
-#ifdef _WIN32   // the self-test on a PC (pc/): the GPU takes the host's memory itself
-enum { POOL_HANDLE = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT };
-#else
-enum { POOL_HANDLE = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
-#endif
 static block *blk_make(uintptr_t lo, uintptr_t hi) {
-    block *b = calloc(1, sizeof *b); uint64_t n = hi - lo; b->lo = lo; b->hi = hi; if (!b) die("[vk] memory");
+    block *b = calloc(1, sizeof *b); if (!b) die("[vk] memory"); uint64_t n = hi - lo; b->lo = lo; b->hi = hi;
+#ifndef _WIN32
+again:;
+#endif
+    VkExternalMemoryHandleTypeFlagBits POOL_HANDLE = g_pool_host ? VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT : VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
     VkExternalMemoryBufferCreateInfo eb = {VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO, .handleTypes = POOL_HANDLE};
     VkBufferCreateInfo bc = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, &eb, .size = n, .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT
         | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT
         | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT};
     CK(vkCreateBuffer(g_dev, &bc, NULL, &b->buf)); VkMemoryRequirements mr; vkGetBufferMemoryRequirements(g_dev, b->buf, &mr);
     VkMemoryAllocateFlagsInfo af = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, .flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT};
-#ifdef _WIN32
+    if (g_pool_host) {   // on a PC always
     VkImportMemoryHostPointerInfoEXT hp = {VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT, &af, POOL_HANDLE, (void *)lo}; VkMemoryHostPointerPropertiesEXT pp = {VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT};
-    PFN_vkGetMemoryHostPointerPropertiesEXT get = (PFN_vkGetMemoryHostPointerPropertiesEXT)dlsym(NULL, "vkGetMemoryHostPointerPropertiesEXT"); CK(get(g_dev, POOL_HANDLE, (void *)lo, &pp));
+    CK(p_host_ptr(g_dev, POOL_HANDLE, (void *)lo, &pp));
     VkMemoryAllocateInfo ma = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &hp, mr.size > n ? mr.size : n, mem_type(mr.memoryTypeBits & pp.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT)};
-    CK(vkAllocateMemory(g_dev, &ma, NULL, &b->mem)); CK(vkBindBufferMemory(g_dev, b->buf, b->mem, 0));
-#else
+    CK(mem_get(&ma, &b->mem)); CK(vkBindBufferMemory(g_dev, b->buf, b->mem, 0));
+    }
+#ifndef _WIN32
+    else {
     VkMemoryDedicatedAllocateInfo dd = {VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO, &af, .buffer = b->buf};   // Adreno exports dedicated memory only
     VkExportMemoryAllocateInfo ea = {VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, &dd, .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT};
     VkMemoryAllocateInfo ma = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &ea, mr.size,
         mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT)};
-    CK(vkAllocateMemory(g_dev, &ma, NULL, &b->mem)); CK(vkBindBufferMemory(g_dev, b->buf, b->mem, 0));
-    VkMemoryGetFdInfoKHR gf = {VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR, .memory = b->mem, .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT}; int fd = -1; CK(vkGetMemoryFdKHR(g_dev, &gf, &fd));
-    uint8_t *tmp = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0); if (tmp == MAP_FAILED) die("[vk] mapping %#llx bytes of pool memory: errno %d", (unsigned long long)n, errno);
+    CK(mem_get(&ma, &b->mem)); CK(vkBindBufferMemory(g_dev, b->buf, b->mem, 0));
+    VkMemoryGetFdInfoKHR gf = {VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR, .memory = b->mem, .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT}; int fd = -1; VkResult got = vkGetMemoryFdKHR(g_dev, &gf, &fd);
+    uint8_t *tmp = got < 0 ? MAP_FAILED : mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (tmp == MAP_FAILED && p_host_ptr) { RED_FEW(1, "the GPU's memory cannot be mapped (%d, errno %d): the game's is used", (int)got, errno); if (got >= 0) close(fd); vkDestroyBuffer(g_dev, b->buf, NULL); vkFreeMemory(g_dev, b->mem, NULL); g_pool_host = 1; goto again; } CK(got);
+    if (tmp == MAP_FAILED) die("[vk] mapping %#llx bytes of pool memory: errno %d", (unsigned long long)n, errno);
     memcpy(tmp, (const void *)lo, n);   // what the game wrote before it made the pool
     if (mmap((void *)lo, n, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED, fd, 0) != (void *)lo) die("[vk] mapping pool memory at %#lx: errno %d", (unsigned long)lo, errno);
     munmap(tmp, n); close(fd);
+    }
 #endif
     VkBufferDeviceAddressInfo bi = {VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, .buffer = b->buf}; b->va = vkGetBufferDeviceAddress(g_dev, &bi);
     return b;
@@ -387,14 +409,20 @@ static void trace_tell(int i) {
 // longest first: milliseconds a frame, how often a frame, draws a frame, size and number of colour targets. "between" is the time outside them: copies, and waiting for other submissions
 enum { NTIME = 1024, NSUM = 2048 }; typedef struct { uint64_t sh; uint32_t w, h, n, aw, ah, pad; } time_key; typedef struct { time_key k; uint32_t draws; uint64_t tris; } time_op; typedef struct { time_key k; uint64_t ns, times, draws, gap, tris; } time_sum;
 static struct { VkQueryPool qp; time_op op[NTIME]; uint32_t n; } *g_time; static int g_time_frames, g_time_open; static _Atomic uint32_t g_vp_n, g_vp_min, g_vp_max; static _Atomic uint64_t g_vp_sum;   // the main pass (6 targets): the width it is drawn at, which dynamic resolution moves inside targets of a fixed size
-// The size the 3D picture is really drawn at, which dynamic resolution moves: one line every 600 presents in every log, as it says at once how much room the GPU had
-static _Atomic uint32_t g_vw_n, g_vw_min, g_vw_max, g_vw_sum;
-static void view_log(uint64_t present) {
-    uint32_t n; if (present % 600 || !(n = atomic_exchange(&g_vw_n, 0))) return; uint32_t s = atomic_exchange(&g_vw_sum, 0), lo = atomic_exchange(&g_vw_min, 0), hi = atomic_exchange(&g_vw_max, 0);
-    LOG("[vk] the 3D picture was drawn %u wide on average (%u to %u) in the last 600 frames", s / n, lo, hi);
+// The size the 3D picture is really drawn at, which dynamic resolution moves: one line every 600 presents in every log, as it says at once how much room the GPU had. A frame may hold more than one: the engine draws
+// its scene captures (the figure in the pause menu, 1920 wide whatever the resolution) before the picture of the place, so the last one is the place's; behind the pause menu there is none (unseen.inc)
+__attribute__((weak)) int dm_unseen(void) { return 0; }
+static struct { uint32_t now, beside, n, lo, hi, sides, side_hi, none; uint64_t sum; } g_vw; static _Atomic uint32_t g_vw_last; unsigned dm_view_width(void) { return g_vw_last; }   // the last whole frame's: for hle_uecvar.c (DM_UE_LOD) and unseen.inc
+static _Atomic uint32_t g_vw_side; unsigned dm_side_width(void) { return g_vw_side; }   // a scene capture of the last 30 frames, 0: none
+static void view_frame(uint64_t present) {   // the replay, at a present
+    static uint64_t left; if (dm_unseen()) left = present + 4;   // the frames on their way when it changed
+    uint32_t w = g_vw.now, b = g_vw.beside; g_vw.now = g_vw.beside = 0; if (left && present <= left) { g_vw.none++; if (w > b) b = w; w = 0; }
+    static uint64_t side; if (b) { side = present; g_vw_side = b; } else if (present - side > 30) g_vw_side = 0;
+    if (w) { g_vw_last = w; g_vw.n++; g_vw.sum += w; if (!g_vw.lo || w < g_vw.lo) g_vw.lo = w; if (w > g_vw.hi) g_vw.hi = w; } if (b) { g_vw.sides++; if (b > g_vw.side_hi) g_vw.side_hi = b; }
+    if (present % 600) return; char s[96] = "", t[96] = ""; if (g_vw.sides) snprintf(s, sizeof s, "; another beside it in %u, up to %u wide", g_vw.sides, g_vw.side_hi); if (g_vw.none) snprintf(t, sizeof t, "; behind a menu and left out in %u", g_vw.none);
+    if (g_vw.n || g_vw.sides) LOG("[vk] the 3D picture was drawn %u wide on average (%u to %u) in %u of the last 600 frames%s%s", g_vw.n ? (unsigned)(g_vw.sum / g_vw.n) : 0, g_vw.lo, g_vw.hi, g_vw.n, s, t); memset(&g_vw, 0, sizeof g_vw);
 }
-static _Atomic uint32_t g_vw_last; unsigned dm_view_width(void) { return g_vw_last; }   // for hle_uecvar.c (DM_UE_LOD)
-static void time_view(uint32_t w) { if (w >= 200) { g_vw_last = w; g_vw_n++; g_vw_sum += w; if (!g_vw_min || w < g_vw_min) g_vw_min = w; if (w > g_vw_max) g_vw_max = w; } if (!g_time) return; g_vp_n++; g_vp_sum += w; if (!g_vp_min || w < g_vp_min) g_vp_min = w; if (w > g_vp_max) g_vp_max = w; }
+static void time_view(uint32_t w) { if (w >= 200 && w != g_vw.now) { if (g_vw.now > g_vw.beside) g_vw.beside = g_vw.now; g_vw.now = w; } if (!g_time) return; g_vp_n++; g_vp_sum += w; if (!g_vp_min || w < g_vp_min) g_vp_min = w; if (w > g_vp_max) g_vp_max = w; }
 static void time_start(void) {
     static int on = -1; if (on < 0) { const char *e = getenv("DM_VK_TIMES"); on = g_time_frames = e ? atoi(e) : 0; if (on > 0 && !(g_time = calloc(NSUB, sizeof *g_time))) on = 0; } if (on <= 0) return;
     int i = (int)(C - g_sub); if (!g_time[i].qp) { VkQueryPoolCreateInfo q = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, .queryType = VK_QUERY_TYPE_TIMESTAMP, .queryCount = 2 * NTIME}; CK(vkCreateQueryPool(g_dev, &q, NULL, &g_time[i].qp)); }
@@ -606,7 +634,7 @@ static uint8_t *stage_take(uint64_t n, VkBuffer *buf, uint64_t *off) {
             VkBufferCreateInfo bc = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = s->size, .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT}; CK(vkCreateBuffer(g_dev, &bc, NULL, &s->buf));
             VkMemoryRequirements mr; vkGetBufferMemoryRequirements(g_dev, s->buf, &mr);
             VkMemoryAllocateInfo ma = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT)};
-            HI(HI_MEM, CK(vkAllocateMemory(g_dev, &ma, NULL, &s->mem))); g_hi_mem++; CK(vkBindBufferMemory(g_dev, s->buf, s->mem, 0)); CK(vkMapMemory(g_dev, s->mem, 0, VK_WHOLE_SIZE, 0, (void **)&s->p));
+            HI(HI_MEM, CK(mem_get(&ma, &s->mem))); g_hi_mem++; CK(vkBindBufferMemory(g_dev, s->buf, s->mem, 0)); CK(vkMapMemory(g_dev, s->mem, 0, VK_WHOLE_SIZE, 0, (void **)&s->p));
         }
         s->next = C->st; C->st = s; at = 0;
     }
@@ -658,8 +686,17 @@ static VkDeviceMemory img_alloc(uint64_t n, uint32_t type, VkImage dedicated) { 
     if (!dedicated && n == CHUNK && g_spare && g_spare_type == type) { VkDeviceMemory s = g_spare; g_spare = VK_NULL_HANDLE; g_spare_want = 0; return s; }
     g_hi_mem++;
     VkMemoryDedicatedAllocateInfo dd = {VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO, .image = dedicated};
-    VkMemoryAllocateInfo ma = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, dedicated ? &dd : NULL, n, type}; VkDeviceMemory m; VkResult r; HI(HI_MEM, r = vkAllocateMemory(g_dev, &ma, NULL, &m));
+    VkMemoryAllocateInfo ma = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, dedicated ? &dd : NULL, n, type}; VkDeviceMemory m; VkResult r; pthread_mutex_unlock(&g_imu); HI(HI_MEM, r = mem_get(&ma, &m)); pthread_mutex_lock(&g_imu);   // mem_room needs the lock; nothing of the table is held by the caller here
     if (r) die("[vk] %llu MB of image memory refused (%d), %llu MB in use", (unsigned long long)(n >> 20), (int)r, (unsigned long long)(g_img_bytes >> 20)); return m;
+}
+static int chunk_empty(const chunk *c) { return c->free && !c->free->next && c->free->size == CHUNK; }
+static chunk *chunks_cut(int keep) {   // the empty ones but so many, out of the table: chunks_end after g_imu
+    chunk *out = NULL; for (chunk **p = &g_chunks; *p;) { chunk *c = *p; if (!chunk_empty(c) || keep-- > 0) { p = &c->next; continue; } *p = c->next; c->next = out; out = c; } return out;
+}
+static void chunks_end(chunk *c) { for (chunk *n; c; c = n) { n = c->next; vkFreeMemory(g_dev, c->mem, NULL); free(c->free); free(c); } }
+static void mem_room(void) {
+    wait_fence(atomic_load(&g_fence), UINT64_MAX); dead_sweep(atomic_load(&g_done)); pthread_mutex_lock(&g_imu); VkDeviceMemory s = VK_NULL_HANDLE; if (g_spare_want == 3) { s = g_spare; g_spare = VK_NULL_HANDLE; g_spare_want = 4; } chunk *c = chunks_cut(0); pthread_mutex_unlock(&g_imu);
+    chunks_end(c); if (s) vkFreeMemory(g_dev, s, NULL);
 }
 static imem imem_take(VkImage im) {
     VkMemoryRequirements mr; vkGetImageMemoryRequirements(g_dev, im, &mr); uint32_t type = mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0); imem m = {.size = mr.size};
@@ -689,11 +726,12 @@ static void imem_free(imem *m) {
         if (s->next && s->off + s->size == s->next->off) { span *t = s->next; s->size += t->size; s->next = t->next; free(t); }
         if (prev && prev->off + prev->size == s->off) { prev->size += s->size; prev->next = s->next; free(s); }
     }
-    pthread_mutex_unlock(&g_imu);
+    chunk *gone = !m->own && chunk_empty(m->c) ? chunks_cut(1) : NULL; pthread_mutex_unlock(&g_imu); chunks_end(gone);   // one empty piece stays for what comes next
 }
 
 // swz: what each channel of a view reads, where the Vulkan format orders them otherwise; 0 = as they are
 typedef struct { VkFormat f; uint8_t swz; } vfmt;   // swz 1: r and b swapped, 2: alpha reads 1
+// g_bcx: the GPU reads no BC: such textures are converted on their way to the image (bcconv.h). DM_VK_NOBC=1: as if it did not, 2: and no ASTC
 static vfmt fmt_vk(int f) {
     static const VkFormat astc[14] = {VK_FORMAT_ASTC_4x4_UNORM_BLOCK, VK_FORMAT_ASTC_5x4_UNORM_BLOCK, VK_FORMAT_ASTC_5x5_UNORM_BLOCK, VK_FORMAT_ASTC_6x5_UNORM_BLOCK, VK_FORMAT_ASTC_6x6_UNORM_BLOCK, VK_FORMAT_ASTC_8x5_UNORM_BLOCK,
         VK_FORMAT_ASTC_8x6_UNORM_BLOCK, VK_FORMAT_ASTC_8x8_UNORM_BLOCK, VK_FORMAT_ASTC_10x5_UNORM_BLOCK, VK_FORMAT_ASTC_10x6_UNORM_BLOCK, VK_FORMAT_ASTC_10x8_UNORM_BLOCK, VK_FORMAT_ASTC_10x10_UNORM_BLOCK,
@@ -716,11 +754,14 @@ static vfmt fmt_vk(int f) {
         [0x95] = V(R5G6B5_UNORM_PACK16), {VK_FORMAT_A1R5G5B5_UNORM_PACK16, 2}, V(A1R5G5B5_UNORM_PACK16), V(R5G5B5A1_UNORM_PACK16), VX(B8G8R8A8_UNORM), V(B8G8R8A8_UNORM), VX(B8G8R8A8_SRGB), V(B8G8R8A8_SRGB),
         [0xA2] = V(R32G32_UINT),
     };
+    if (g_bcx && bcx_bc(f)) {
+        static const VkFormat x[4][2] = {{VK_FORMAT_R8_UNORM, VK_FORMAT_R8_SNORM}, {VK_FORMAT_R8G8_UNORM, VK_FORMAT_R8G8_SNORM}, {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB}, {VK_FORMAT_ASTC_4x4_UNORM_BLOCK, VK_FORMAT_ASTC_4x4_SRGB_BLOCK}};
+        return (vfmt){f >= 0x4f ? VK_FORMAT_R16G16B16A16_SFLOAT : f >= 0x49 && f <= 0x4c ? x[(f - 0x49) / 2][(f - 0x49) & 1] : x[2 + bcx_astc][f == 0x4e || (f >= 0x45 && f <= 0x48)], 0}; }
     if (f >= 0x79 && f <= 0x94) { int k = (f - 0x79) % 14; return (vfmt){astc[k] + (f >= 0x87), 0}; }
     return f > 0 && f < 0xA3 ? T[f] : (vfmt){0};
 }
 static VkFormat fmt_srgb_twin(VkFormat f) {
-    static const VkFormat p[][2] = {{VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB}, {VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_B8G8R8A8_SRGB}, {VK_FORMAT_BC1_RGB_UNORM_BLOCK, VK_FORMAT_BC1_RGB_SRGB_BLOCK},
+    static const VkFormat p[][2] = {{VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB}, {VK_FORMAT_ASTC_4x4_UNORM_BLOCK, VK_FORMAT_ASTC_4x4_SRGB_BLOCK}, {VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_B8G8R8A8_SRGB}, {VK_FORMAT_BC1_RGB_UNORM_BLOCK, VK_FORMAT_BC1_RGB_SRGB_BLOCK},
         {VK_FORMAT_BC1_RGBA_UNORM_BLOCK, VK_FORMAT_BC1_RGBA_SRGB_BLOCK}, {VK_FORMAT_BC2_UNORM_BLOCK, VK_FORMAT_BC2_SRGB_BLOCK}, {VK_FORMAT_BC3_UNORM_BLOCK, VK_FORMAT_BC3_SRGB_BLOCK}, {VK_FORMAT_BC7_UNORM_BLOCK, VK_FORMAT_BC7_SRGB_BLOCK}};
     for (size_t i = 0; i < sizeof p / sizeof *p; i++) { if (p[i][0] == f) return p[i][1]; if (p[i][1] == f) return p[i][0]; }
     return VK_FORMAT_UNDEFINED;
@@ -736,7 +777,7 @@ typedef struct { VkFormat f; uint8_t type, level, nlevels, asp; uint16_t layer, 
 typedef struct { view_key k; VkImageView v; } img_view;
 typedef struct img {
     img_key k; nvn_texlayout L; const pool_t *pool; int64_t pool_at; VkImage h; imem m; VkFormat f; VkImageAspectFlags asp; VkImageUsageFlags usage; VkSampleCountFlagBits ms;
-    uint32_t w, h_, dep, levels, layers; int is3d, cube;
+    uint32_t w, h_, dep, levels, layers; int is3d, cube, bcx;   // bcx: converted from BC
     _Atomic int stale;    // the storage holds bytes the image does not have yet (made, or written by the CPU)
     int gpu;              // the GPU wrote it
     int clr; VkClearColorValue clr_v; VkFormat clr_f;   // nothing has written it since a pass that only cleared it to this (clear_again)
@@ -774,7 +815,7 @@ static void img_bury(img *i) { pads_forget(i); atomic_fetch_add(&g_img_gen, 1); 
 static img *img_make(const tex_t *t) {
     vfmt vf = fmt_vk(t->d.format); if (!vf.f) { RED_FEW(16, "texture format %#x has no counterpart (%ux%u)", t->d.format, t->d.width, t->d.height); return NULL; }
     img *i = calloc(1, sizeof *i); if (!i) die("[vk] memory");
-    int tg = t->d.target; i->k = key_of(t); i->L = t->L; i->pool = t->pool; i->pool_at = t->off; i->f = vf.f; i->asp = aspects(vf.f); i->is3d = tg == NVN_TEXTURE_TARGET_3D;
+    int tg = t->d.target; i->k = key_of(t); i->L = t->L; i->pool = t->pool; i->pool_at = t->off; i->f = vf.f; i->asp = aspects(vf.f); i->is3d = tg == NVN_TEXTURE_TARGET_3D; i->bcx = g_bcx && bcx_bc(t->d.format);
     i->w = t->d.width ? t->d.width : 1; i->h_ = tg == NVN_TEXTURE_TARGET_1D || tg == NVN_TEXTURE_TARGET_1D_ARRAY ? 1 : t->d.height ? t->d.height : 1; i->dep = i->is3d && t->d.depth ? t->d.depth : 1;
     i->levels = t->d.levels ? t->d.levels : 1; i->layers = i->is3d ? 1 : t->L.layers ? t->L.layers : 1; i->ms = t->d.samples > 1 ? (VkSampleCountFlagBits)t->d.samples : VK_SAMPLE_COUNT_1_BIT;
     VkFormatProperties fp; g_fmtprops(g_pd, vf.f, &fp); VkFormatFeatureFlags ff = fp.optimalTilingFeatures; uintptr_t want = img_wants(t); int store = (t->d.flags & NVN_TEXTURE_FLAGS_IMAGE) || (want & WANT_STORAGE), any = store || (want & WANT_FORMATS);
@@ -786,8 +827,8 @@ static img *img_make(const tex_t *t) {
     // The GPU keeps its compression only for images whose view formats it knows and that all compress alike (a whole 1080p target of 4 bytes: 0.07 ms to write, else 0.24): the image's own, its sRGB twin and
     // those the game registers views in. One more later makes the image anew (img_widen). DM_VK_ANYFMT=1: an image for image access takes any format, as before
     static int anyf = -1; if (anyf < 0) anyf = getenv("DM_VK_ANYFMT") != NULL;
-    i->lf[i->nlf++] = vf.f; if (fmt_srgb_twin(vf.f)) i->lf[i->nlf++] = fmt_srgb_twin(vf.f); for (int b = 8; b < 64 && want >> b & 255 && i->nlf < 8; b += 8) { VkFormat f = (VkFormat)(want >> b & 255); int k = 0; while (k < i->nlf && i->lf[k] != f) k++; if (k == i->nlf) i->lf[i->nlf++] = f; }
-    if (anyf && any) i->nlf = 0;
+    i->lf[i->nlf++] = vf.f; if (fmt_srgb_twin(vf.f)) i->lf[i->nlf++] = fmt_srgb_twin(vf.f); for (int b = 8; b < 64 && !i->bcx && want >> b & 255 && i->nlf < 8; b += 8) { VkFormat f = (VkFormat)(want >> b & 255); int k = 0; while (k < i->nlf && i->lf[k] != f) k++; if (k == i->nlf) i->lf[i->nlf++] = f; }
+    if (anyf && any && !i->bcx) i->nlf = 0;
     VkImageFormatListCreateInfo fl = {VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO, .viewFormatCount = (uint32_t)i->nlf, .pViewFormats = i->lf}; int more = i->nlf != 1 || any;
     VkImageCreateInfo ic = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, i->asp == VK_IMAGE_ASPECT_COLOR_BIT && more && i->nlf ? &fl : NULL, .imageType = i->is3d ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D, .format = vf.f, .extent = {i->w, i->h_, i->dep}, .mipLevels = i->levels,
         .arrayLayers = i->layers, .samples = i->ms, .usage = i->usage, .flags = (i->asp == VK_IMAGE_ASPECT_COLOR_BIT && more ? VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT | (any ? VK_IMAGE_CREATE_EXTENDED_USAGE_BIT : 0) : 0)
@@ -818,20 +859,36 @@ static int img_written(img *i) {
     uintptr_t a, b; uint64_t old = i->edge; int in; now = nvn_dirty_now(); nvn_dirty_protect(m, i->L.size); i->edge = edge_hash(i, &a, &b); in = b > a && nvn_dirty_since_cached(&i->span, (const void *)a, b - a, i->stamp);
     i->stamp = i->seen = now; N.rewritten += in || old != i->edge; return in || old != i->edge;
 }
+// The same for a texture converted from BC
+static void img_upload_bcx(img *i, int fresh) {
+    const nvn_texdesc *d = &i->k.d; const uint8_t *mem = (const uint8_t *)(uintptr_t)i->k.mem; VkBufferImageCopy r[16]; uint64_t all = 0; uint32_t nl = i->levels < 16 ? i->levels : 16; int bad = 0, pad = pads_size(i); tj_on();
+    for (uint32_t l = 0; l < nl; l++) { uint32_t w = lv(i->w, l), h = lv(i->h_, l), dep = lv(i->dep, l); r[l] = (VkBufferImageCopy){.bufferOffset = all, .imageSubresource = {i->asp, l, 0, i->layers}, .imageExtent = {w, h, dep}}; all = (all + bcx_size(d->format, w, h) * dep * i->layers + 255) & ~255ull; }
+    VkBuffer buf; uint64_t off; uint8_t *p = stage_take(all, &buf, &off);
+    for (uint32_t l = 0; l < nl && !bad; l++) { uint32_t w = lv(i->w, l), h = lv(i->h_, l), dep = lv(i->dep, l), rows = (h + 3) / 4, wb = (w + 3) / 4 * (uint32_t)nvn_fmt_bpb(d->format, NULL, NULL); uint64_t one = bcx_size(d->format, w, h); uint8_t *q = p + r[l].bufferOffset; r[l].bufferOffset += off;
+        for (unsigned a = 0; a < i->layers && !bad; a++, q += one * dep) {
+            tj_geo g; if (pad) { size_t n = (size_t)wb * rows; uint8_t *t = malloc(n); if (!t) die("[vk] memory"); if (!(bad = nvn_deswizzle(d, l, a, mem, t, wb))) { pads_lay(i, t, wb); bcx_rows(d->format, t, wb, w, h, 0, rows, q); } free(t); continue; }   // perhaps the game's buttons: one level, one layer
+            int lin = d->flags & (NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET); if (!lin && !tj_geom(d, l, a, &g) && g.row_bytes == wb && g.rows == rows && g.slices == dep) { tj_level(&g, mem, q, wb, &C->left, d->format, w, h); continue; }
+            if (lin) { size_t row = (size_t)(i->L.layer_size / (d->height ? d->height : 1)); bcx_rows(d->format, mem, row, w, h, 0, rows, q); continue; }
+            uint8_t *t = malloc((size_t)wb * rows * dep); if (!t) die("[vk] memory"); if (!(bad = nvn_deswizzle(d, l, a, mem, t, wb))) for (uint32_t z = 0; z < dep; z++) bcx_rows(d->format, t + (size_t)z * wb * rows, wb, w, h, 0, rows, q + one * z); free(t);
+        }
+    }
+    if (bad) { RED_FEW(8, "cannot read the storage of a texture: target %d format %#x flags %#x", d->target, d->format, d->flags); return; }
+    vkCmdCopyBufferToImage(fresh && ahead_on() ? up_cb() : xfer(), buf, i->h, VK_IMAGE_LAYOUT_GENERAL, nl, r); N.upload_bytes += all; N.uploads++;
+}
 // The storage's bytes into the image
 static void img_upload(img *i, int fresh) {   // fresh: made just now
     i->clr = 0; uint64_t t0 = hi_ns(); int beside = tj_on();
     const nvn_texdesc *d = &i->k.d; int bw, bh, bpb = nvn_fmt_bpb(d->format, &bw, &bh); const uint8_t *mem = (const uint8_t *)(uintptr_t)i->k.mem;
     if (i->ms != VK_SAMPLE_COUNT_1_BIT || i->asp == (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT) || d->target == NVN_TEXTURE_TARGET_BUFFER || !bpb) return;   // render targets: no bytes the CPU could have laid out
     if (!mtl_addr_known(i->k.mem, i->L.size)) { RED_FEW(8, "a texture's storage %#llx+%#llx lies in no pool", (unsigned long long)i->k.mem, (unsigned long long)i->L.size); return; }
-    img_watch(i); VkBufferImageCopy r[16]; uint64_t all = 0, bytes = 0; uint32_t nl = i->levels < 16 ? i->levels : 16; int bad = 0;
+    img_watch(i); if (i->bcx) { img_upload_bcx(i, fresh); g_hi[HI_TEX] += hi_ns() - t0; return; } VkBufferImageCopy r[16]; uint64_t all = 0, bytes = 0; uint32_t nl = i->levels < 16 ? i->levels : 16; int bad = 0;
 #define LV_ uint32_t wb = (lv(i->w, l) + (uint32_t)bw - 1) / (uint32_t)bw * (uint32_t)bpb, rows = (lv(i->h_, l) + (uint32_t)bh - 1) / (uint32_t)bh, dep = lv(i->dep, l); uint64_t one = (uint64_t)wb * rows * dep
     for (uint32_t l = 0; l < nl; l++) { LV_; r[l] = (VkBufferImageCopy){.bufferOffset = all, .imageSubresource = {i->asp, l, 0, i->layers}, .imageExtent = {lv(i->w, l), lv(i->h_, l), dep}}; bytes += one * i->layers; all = (all + one * i->layers + 255) & ~255ull; }
     VkBuffer buf; uint64_t off; uint8_t *p = stage_take(all, &buf, &off), *own = pads_size(i) ? malloc(all) : NULL;   // all levels together: one copy, one barrier. own: perhaps the game's buttons, laid out here first
     for (uint32_t l = 0; l < nl && !bad; l++) { LV_; uint8_t *q = (own ? own : p) + r[l].bufferOffset; r[l].bufferOffset += off;
         for (unsigned a = 0; a < i->layers && !bad; a++) {
             if (d->flags & (NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET)) { size_t row = (size_t)(i->L.layer_size / (d->height ? d->height : 1)); for (uint32_t y = 0; y < rows; y++) memcpy(q + (uint64_t)y * wb, mem + y * row, wb); }
-            else if (beside && !own) { tj_geo g; if (!(bad = tj_geom(d, l, a, &g) || g.row_bytes != wb || g.rows != rows || g.slices != dep)) tj_level(&g, mem, q + one * a, wb, &C->left); }
+            else if (beside && !own) { tj_geo g; if (!(bad = tj_geom(d, l, a, &g) || g.row_bytes != wb || g.rows != rows || g.slices != dep)) tj_level(&g, mem, q + one * a, wb, &C->left, 0, 0, 0); }
             else bad = nvn_deswizzle(d, l, a, mem, q + one * a, wb);
         }
     }
@@ -863,6 +920,7 @@ static void img_widen(img *i, VkFormat f) {
     pthread_mutex_lock(&g_img_mu); img_want_key(&i->k, WANT_FORMATS, (int)f); pthread_mutex_unlock(&g_img_mu);
 }
 static VkImageView img_view_of(img *i, view_key k) {
+    if (i->bcx && k.f != i->f && k.f != fmt_srgb_twin(i->f)) { RED_FEW(4, "a view of format %d of a texture converted from BC (%d)", k.f, i->f); k.f = i->f; }
     for (int n = 0; n < i->nv; n++) if (!memcmp(&i->v[n].k, &k, sizeof k)) return i->v[n].v;
     if (i->nlf) { int n = 0; while (n < i->nlf && i->lf[n] != k.f) n++; if (n == i->nlf) img_widen(i, k.f); }
     VkImageViewCreateInfo vc = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = i->h, .viewType = (VkImageViewType)k.type, .format = k.f, .subresourceRange = {k.asp ? k.asp : i->asp, k.level, k.nlevels, k.layer, k.nlayers}};
@@ -923,6 +981,10 @@ static void copy_buf_img(const p_copy_b2t *c, uint32_t size, int up) {
     uint64_t need = im * (nz - 1) + row * (rows - 1) + wb, off = 0, left = 0; VkBuffer buf; const uint8_t *snap = NULL; int found;
     if (up && (c->flags & DM_COPY_SNAPSHOT)) { if (!cs || im * nz > size - (8 + COPY_STRIDES_OFF + sizeof *cs)) die("[vk] staged texture copy of the wrong size"); snap = (const uint8_t *)(cs + 1); found = 1; }
     else { found = addr_find(c->src, &buf, &off, &left) && left >= need; if (!found) { RED_FEW(8, "texture copy: buffer %#llx+%#llx lies in no pool", (unsigned long long)c->src, (unsigned long long)need); return; } }
+    if (i->bcx) {   // a texture converted from BC: in by way of the processor. Out: only the self-test reads one, as it is stored
+        uint32_t w = r.imageExtent.width, h = r.imageExtent.height; uint64_t one = bcx_size(d->format, w, h); if (!up) { static int t = -1; if (t < 0) t = getenv("DM_VK_TEST") != NULL; if (t && !(off & 3)) { r.bufferOffset = off; vkCmdCopyImageToBuffer(xfer(), i->h, VK_IMAGE_LAYOUT_GENERAL, buf, 1, &r); } else { RED_FEW(4, "a copy out of a texture converted from BC"); N.skipped++; } return; }
+        VkBuffer sb; uint64_t so; uint8_t *p = stage_take(one * nz, &sb, &so); const uint8_t *from = snap ? snap : (const uint8_t *)(uintptr_t)c->src; for (uint64_t z = 0; z < nz; z++) bcx_rows(d->format, from + z * im, row, w, h, 0, (h + 3) / 4, p + z * one);
+        r.bufferOffset = so; vkCmdCopyBufferToImage(xfer(), sb, i->h, VK_IMAGE_LAYOUT_GENERAL, 1, &r); i->gpu = 1; i->clr = 0; N.b2t++; if (whole(i, s, &c->r) && pads_size(i)) pads_seen(i, from, row); return; }
     // Vulkan takes strides in whole blocks and rows, and an offset that is a multiple of the block
     int direct = !snap && !(row % (uint64_t)bpb) && !(im % row) && !(off % (uint64_t)bpb) && !(off & 3);
     if (direct) {
@@ -945,6 +1007,7 @@ static void copy_img_img(const p_copy_t2t *c) {
     if (!c->src || !c->dst) return;
     sublevel ss = sub_of(&c->sv, c->has_sv), ds = sub_of(&c->dv, c->has_dv); img *s = img_of(c->src, 0), *d = img_of(c->dst, 0); if (!s || !d) return; s->ur_used = 1;
     VkImageSubresourceLayers sl, dl; VkOffset3D so, dO; VkExtent3D se, de; if (!region(s, ss, &c->sr, &sl, &so, &se, "texture copy, source") || !region(d, ds, &c->dr, &dl, &dO, &de, "texture copy, destination")) return;
+    if (s->bcx != d->bcx) { RED_FEW(4, "a copy between formats %#x and %#x, one of them converted from BC", c->src->d.format, c->dst->d.format); N.skipped++; return; }
     N.t2t++; d->gpu = 1; d->clr = 0; int bw, bh, sb = nvn_fmt_bpb(c->src->d.format, &bw, &bh), db = nvn_fmt_bpb(c->dst->d.format, NULL, NULL);
     if ((c->flags & DM_COPY_RESOLVE) || s->ms != d->ms) { VkImageResolve r = {sl, so, dl, dO, se}; vkCmdResolveImage(xfer(), s->h, VK_IMAGE_LAYOUT_GENERAL, d->h, VK_IMAGE_LAYOUT_GENERAL, 1, &r); return; }
     int mirror = c->flags & (NVN_COPY_FLAGS_MIRROR_X_BIT | NVN_COPY_FLAGS_MIRROR_Y_BIT | NVN_COPY_FLAGS_MIRROR_Z_BIT), same = c->sr.width == c->dr.width && c->sr.height == c->dr.height;
@@ -959,7 +1022,7 @@ static void copy_img_img(const p_copy_t2t *c) {
 // A region of an image the GPU wrote, for the CPU, after all the GPU was given so far. Any thread; g_img_mu held, so that the image stays. 0 = not possible
 static int img_read(img *i, unsigned level, unsigned layer0, const NVNcopyRegion *r, uint8_t *dst, size_t row, size_t im) {
     static VkCommandPool cp; static VkCommandBuffer cb; static VkFence fe; static VkBuffer buf; static VkDeviceMemory mem; static uint8_t *p; static uint64_t cap;   // under g_img_mu
-    int bw, bh, bpb = nvn_fmt_bpb(i->k.d.format, &bw, &bh); if (bpb < 1 || i->ms != VK_SAMPLE_COUNT_1_BIT || level >= i->levels || i->asp == (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) return 0;
+    int bw, bh, bpb = nvn_fmt_bpb(i->k.d.format, &bw, &bh); if (bpb < 1 || i->bcx || i->ms != VK_SAMPLE_COUNT_1_BIT || level >= i->levels || i->asp == (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) return 0;
     uint32_t w = lv(i->w, level), h = lv(i->h_, level), nz = r->depth > 0 ? (uint32_t)r->depth : 1, z = layer0 + (uint32_t)r->zoffset, rw = (uint32_t)r->width, rh = (uint32_t)r->height;
     if (r->xoffset < 0 || r->yoffset < 0 || r->zoffset < 0 || (uint32_t)r->xoffset + rw > w || (uint32_t)r->yoffset + rh > h || z + nz > (i->is3d ? lv(i->dep, level) : i->layers)) return 0;
     uint64_t wb = (uint64_t)(rw + (uint32_t)bw - 1) / (uint32_t)bw * (uint32_t)bpb, rows = (rh + (uint32_t)bh - 1) / (uint32_t)bh, n = wb * rows * nz;
@@ -1446,7 +1509,7 @@ void dm_longframe_note(const char *what) {   // the front end's line; its "GPU",
 static _Atomic uint64_t g_presents, g_pfence[16];   // the newest presents' submissions
 uint64_t mtl_present(const tex_t *t, double period, const int crop[4], unsigned flags, uint64_t *copy) {
     (void)period; if (copy) *copy = 0;
-    uint64_t n = atomic_fetch_add(&g_presents, 1) + 1; N.presents++; view_log(n);
+    uint64_t n = atomic_fetch_add(&g_presents, 1) + 1; N.presents++; view_frame(n);
     if (n == 1) VLOG("first present: %ux%u format %#x", t->d.width, t->d.height, t->d.format);
     static const char *dir; static uint64_t every; static int init;
     if (!init) { init = 1; const char *e = getenv("DM_VK_SHOT"); if (e && *e) { char *d = strdup(e), *k = strchr(d, ','); every = 60; if (k) { *k = 0; every = strtoull(k + 1, NULL, 10); if (!every) every = 60; } dir = d; } }

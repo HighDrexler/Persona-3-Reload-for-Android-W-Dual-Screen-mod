@@ -742,10 +742,14 @@ static void pads_file(void) {   // before the first texture is made
     for (int k = 0; k < 2; k++) for (int st = 1; st < 3; st++) for (int i = k ? 2 : 0; i < (k ? 3 : 2); i++) for (int y = 0; y < PR[i][3]; y++) for (int x = 0; x < PR[i][2]; x++) { noise(b, 16, seed += 13); fwrite(b, 1, 16, f); memcpy(g_pad[k][st] + ((PR[i][1] + y) * (PW / 4) + PR[i][0] + x) * 16, b, 16); }
     fclose(f); setenv("DM_PADS", name, 1);
 }
+static const uint8_t *pad_as(int f, const uint8_t *want) {   // what a texture holds of these BC7 blocks where they are converted
+    void bcx_rows(int, const uint8_t *, size_t, uint32_t, uint32_t, uint32_t, uint32_t, uint8_t *); static uint8_t *b; if (!getenv("DM_VK_NOBC")) return want; if (!b) b = malloc(PW * PH * 4); bcx_rows(f, want, PW * 4, PW, PH, 0, PH / 4, b); return b;
+}
 static void pads(uint8_t *g) {
     const size_t MB = 1 << 20; uint64_t a = (uintptr_t)g; pool_t Q = {.mem = g, .size = 64 * MB}; tex_t t[5]; uint8_t *o = g + 24 * MB, other[PB]; char s[160]; noise(other, PB, 5); int own = getenv("DM_PADS") && !strcmp(getenv("DM_PADS"), "pads_test.bin"); if (!own) return;
     for (int k = 0; k < 5; k++) t[k] = tex(&Q, (int64_t)(61 * MB + (size_t)k * 65536), NVN_TEXTURE_TARGET_2D, k == 3 ? 0x4E : 0x4D, 0, PW, PH, 1, 1);
-    #define SHOW(k, want, what) (to_buf(&t[k], 0, 0, PW, PH, 1, a + 24 * MB, 0), run(), same(o, want, PB, what))
+    #define SHOW(k, want, what) (to_buf(&t[k], 0, 0, PW, PH, 1, a + 24 * MB, 0), run(), same(o, pad_as(k == 3 ? 0x4E : 0x4D, want), nobc ? (size_t)bcx_size(0x4D, PW, PH) : PB, what))
+    int nobc = getenv("DM_VK_NOBC") != NULL; uint64_t bcx_size(int, uint32_t, uint32_t);
     nvn_swizzle(&t[0].d, 0, 0, g_pad[0][0], PW * 4, t[0].mem); mtl_tex_storage_cpu_written(&t[0]); SHOW(0, g_pad[0][0], "buttons: a sheet from storage, the game's own");
     for (int y = 0; y < PH / 4; y++) memcpy(g + 26 * MB + y * 320, g_pad[1][0] + y * PW * 4, PW * 4); from_buf(&t[1], 0, PW, PH, 1, a + 26 * MB, 320); SHOW(1, g_pad[1][0], "buttons: a sheet from a buffer with gaps between its rows");
     memcpy(g + 27 * MB, other, PB); from_buf(&t[2], 0, PW, PH, 1, a + 27 * MB, 0); SHOW(2, other, "buttons: a texture of the same size");
@@ -754,7 +758,7 @@ static void pads(uint8_t *g) {
     memcpy(g + 26 * MB, g_pad[0][0], PB); from_buf(&t[4], 0, PW, PH, 1, a + 26 * MB, 0); SHOW(4, g_pad[0][2], "buttons: a new sheet from a buffer while style 2 shows");
     // A change between recording and the upload: the submission shows one style, the next the other
     vk_pad_style(1); rec(OP_END, 0); mtl_sub_begin(); vk_pad_style(0); g_at = 0; memcpy(g + 26 * MB, g_pad[0][0], PB); from_buf(&t[4], 0, PW, PH, 1, a + 26 * MB, 0); to_buf(&t[4], 0, 0, PW, PH, 1, a + 24 * MB, 0); rec(OP_END, 0); mtl_exec(g_rec); uint64_t f = mtl_sub_commit(); g_at = 0;
-    if (!mtl_wait(f, 5000000000ull)) ok(0, "a submission finished within 5 s"); same(o, g_pad[0][1], PB, "buttons: changed again while a submission is recorded: it keeps its style"); SHOW(4, g_pad[0][0], "buttons: and the next one has the new"); SHOW(0, g_pad[0][0], "buttons: so has a sheet written long before");
+    if (!mtl_wait(f, 5000000000ull)) ok(0, "a submission finished within 5 s"); same(o, pad_as(0x4D, g_pad[0][1]), nobc ? (size_t)bcx_size(0x4D, PW, PH) : PB, "buttons: changed again while a submission is recorded: it keeps its style"); SHOW(4, g_pad[0][0], "buttons: and the next one has the new"); SHOW(0, g_pad[0][0], "buttons: so has a sheet written long before");
     // A sheet's texture written over with something else is none any more; one that is dropped is left alone
     memcpy(g + 26 * MB, other, PB); from_buf(&t[4], 0, PW, PH, 1, a + 26 * MB, 0); run(); vk_pad_style(1); SHOW(4, other, "buttons: a sheet written over stays what it became"); mtl_alias_drop_pool(&Q); for (int i = 0; i < 4; i++) { vk_pad_style(i & 1 ? 1 : 2); run(); } vk_pad_style(0); run(); ok(1, "buttons: styles changed after the sheets were dropped");
     #undef SHOW
@@ -796,7 +800,15 @@ void vk_selftest(void) {
     from_buf(&t, 0, 300, 200, 1, a + 1, 1237); to_buf(&t, 0, 0, 300, 200, 1, a + 24 * MB, 0); run(); { uint8_t *w = malloc(300 * 200 * 4); for (int y = 0; y < 200; y++) memcpy(w + y * 1200, ref + 1 + y * 1237, 1200); same(g + 24 * MB, w, 300 * 200 * 4, "an odd address and stride"); free(w); }
     static const struct { int tg, f; uint32_t w, h, d, l; const char *n; } T[] = {{1, 0x25, 256, 130, 1, 3, "block-linear storage, 3 levels"}, {4, 0x4D, 128, 64, 5, 2, "BC7 array storage"}, {1, 0x42, 60, 36, 1, 3, "BC1 storage, odd sizes"},
         {2, 0x29, 32, 32, 16, 1, "3D RGBA16F storage"}, {8, 0x3F, 64, 64, 1, 2, "cube storage"}, {1, 0x34, 320, 180, 1, 1, "depth storage"}, {1, 0x01, 77, 33, 1, 1, "R8 storage"}};
+    const char *nobc = getenv("DM_VK_NOBC");
+    if (nobc) for (int f = 0x41; f <= 0x50; f++) {   // converted: storage, and a copy from a buffer into the second layer, against the decoder
+        int nvn_bc_decode(uint32_t, const uint8_t *, size_t, uint32_t, uint32_t, uint8_t *, size_t); uint64_t bcx_size(int, uint32_t, uint32_t); char n[60]; snprintf(n, sizeof n, "format %#x converted", f); enum { W_ = 588, H_ = 516 }; tex_t s = tex(&P, 32 * MB, 4, f, 0, W_, H_, 2, 3); noise(s.mem, s.L.size, (uint32_t)f); uint8_t *w = ref + 16 * MB, *raw = malloc(MB); size_t at = 0; int bpb = nvn_fmt_bpb(f, NULL, NULL);
+        noise(g + 20 * MB, (size_t)(W_ / 4 * (H_ / 4) * bpb), 3);
+        for (unsigned l = 0; l < 3; l++) for (unsigned z = 0; z < 2; z++) { uint32_t lw = W_ >> l, lh = H_ >> l; size_t wb = (lw + 3) / 4 * (size_t)bpb, one = (size_t)bcx_size(f, lw, lh), row = one / lh; nvn_deswizzle(&s.d, l, z, s.mem, raw, wb); nvn_bc_decode((uint32_t)f, raw, wb, lw, lh, w + at, row); if (f == 0x41 || f == 0x45) for (size_t x = 3; x < one; x += 4) w[at + x] = 255; at += one; if (z) { to_buf(&s, l, 0, (int)lw, (int)lh, 2, a + 24 * MB + at - 2 * one, 0); while (at & 15) w[at++] = 0; } }
+        memset(g + 24 * MB, 0, at); run(); same(g + 24 * MB, w, at, n);
+        from_buf(&s, 0, W_, H_, 1, a + 20 * MB, 0); to_buf(&s, 0, 0, W_, H_, 1, a + 24 * MB, 0); run(); size_t one = (size_t)bcx_size(f, W_, H_); nvn_bc_decode((uint32_t)f, g + 20 * MB, (size_t)(W_ / 4 * bpb), W_, H_, w, one / H_); if (f == 0x41 || f == 0x45) for (size_t x = 3; x < one; x += 4) w[x] = 255; same(g + 24 * MB, w, one, n); free(raw); mtl_alias_drop_pool(&P); }
     for (size_t k = 0; k < sizeof T / sizeof *T; k++) {
+        if (nobc && T[k].f >= 0x41 && T[k].f <= 0x50) continue;
         tex_t s = tex(&P, (int64_t)((32 + 2 * k) * MB), T[k].tg, T[k].f, 0, T[k].w, T[k].h, T[k].d, T[k].l); noise(s.mem, s.L.size, (uint32_t)k + 5); uint8_t *w = ref + 16 * MB; size_t at = 0; int bw, bh, bpb = nvn_fmt_bpb(T[k].f, &bw, &bh);
         if (T[k].f == 0x3F || T[k].f == 0x29) for (size_t i = 0; i < s.L.size; i += 4) *(uint32_t *)(s.mem + i) &= 0x3bdf3bdfu & (T[k].f == 0x3F ? 0x3bde7bdfu : ~0u);   // no NaN, which a copy need not keep
         if (T[k].f == 0x34) for (size_t i = 0; i < s.L.size; i += 4) *(float *)(s.mem + i) = (float)(i % 1000) / 1000;

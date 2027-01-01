@@ -17,7 +17,9 @@ void vk_selftest(void);   // vk_test.c
 void vk_pipes_make(const char *path);   // nvn_vk_draw.inc
 void front_run(void (*guest)(void)) {
     if (getenv("DM_VK_TEST")) { vk_selftest(); _exit(0); }
-    const char *warm = getenv("DM_VK_WARM"); if (warm && *warm) { vk_pipes_make(warm); vk_pipes_make(NULL); }   // the recorded pipelines, from vk_pipes.py
+    const char *warm = getenv("DM_VK_WARM"); if (warm && *warm) {
+        char m[1200] = ""; const char *c = getenv("DM_VK_CACHE"); if (c && *c) { snprintf(m, sizeof m, "%s.start", c); int f = open(m, O_CREAT | O_WRONLY | O_CLOEXEC, 0644); if (f >= 0) close(f); }   // there when the game ended in here: Starts.java
+        vk_pipes_make(warm); vk_pipes_make(NULL); if (*m) unlink(m); }   // the recorded pipelines, from vk_pipes.py
     pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 16 << 20); pthread_t t;
     if (pthread_create(&t, &a, guest_thread, (void *)guest)) die("cannot start the game's main thread");
     pthread_join(t, NULL);

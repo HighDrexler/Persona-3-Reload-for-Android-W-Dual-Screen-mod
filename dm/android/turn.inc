@@ -34,7 +34,8 @@ static VkPipeline turn_pipe(VkFormat f) {
     static const VkDynamicState d[] = {VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT, VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT}; VkPipelineDynamicStateCreateInfo dy = {VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, .dynamicStateCount = 2, .pDynamicStates = d};
     VkPipelineRenderingCreateInfo rc = {VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, .colorAttachmentCount = 1, .pColorAttachmentFormats = &f}; VkGraphicsPipelineCreateInfo gc = {VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, .pNext = &rc, .stageCount = 2, .pStages = st, .pVertexInputState = &vi, .pInputAssemblyState = &ia,
         .pViewportState = &vp, .pRasterizationState = &rs, .pMultisampleState = &ms, .pColorBlendState = &bs, .pDynamicState = &dy, .layout = TN.pl};
-    int k = TN.p[0] != VK_NULL_HANDLE; if (TN.p[k]) die("[vk] a third kind of window"); CK(vkCreateGraphicsPipelines(g_dev, g_pcache, 1, &gc, NULL, &TN.p[k])); TN.f[k] = f; for (int i = 0; i < 2; i++) vkDestroyShaderModule(g_dev, m[i], NULL); return TN.p[k];
+    int k = TN.p[0] != VK_NULL_HANDLE; if (TN.p[k]) { mtl_finish(); vkDestroyPipeline(g_dev, TN.p[k], NULL); TN.p[k] = VK_NULL_HANDLE; }   // a third kind of window, from win_make: nothing is being recorded
+    CK(vkCreateGraphicsPipelines(g_dev, g_pcache, 1, &gc, NULL, &TN.p[k])); TN.f[k] = f; for (int i = 0; i < 2; i++) vkDestroyShaderModule(g_dev, m[i], NULL); return TN.p[k];
 }
 // The box src of a picture (sw x sh; up: its rows from the bottom) into the box b of the window's image ix, which is in the layout to draw into; a quarter turn. s: the slot, whose last use is over
 static void turn_draw(VkImageView from, uint32_t sw, uint32_t sh, turn_box src, int up, turn_box b, uint32_t ix, unsigned s, uint32_t iw, uint32_t ih) {

@@ -43,7 +43,7 @@ public class Game extends Activity implements SurfaceHolder.Callback, InputManag
     static native void secondAsk(int what, int a, int b, int c);
     static native void secondLog(String s);
 
-    private static Game self;
+    private static Game self; private AlertDialog box;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceView view; private TextView note; private boolean started; private static boolean stopped;   // the game out of sight, held still: of the process, as Android may make this screen anew over a game that goes on
     private long played, sent; private float[] was = new float[4]; private Pads pads = new Pads(0, ""); private int shown = -1; private boolean touched; private TouchView touch; private int buttons; private Companion second;
@@ -67,14 +67,17 @@ public class Game extends Activity implements SurfaceHolder.Callback, InputManag
     // "Effects: lightest": also without the soft shade in corners and the reflections of what is on the screen, and with two shadow maps of 1024 instead of four of 2048 (Thor, one at a time: 0.8, 0.1 and 1 to 2 ms of 17 to 27)
     private static final String LIGHTEST = LIGHT.replace("r.AmbientOcclusionMaxQuality=40.0", "r.AmbientOcclusionLevels=0").replace("r.SSR.Quality=1", "r.SSR.Quality=0") + " r.Shadow.MaxCSMResolution=1024 r.Shadow.CSM.MaxCascades=2";
     static String effects(int level) { return level <= 0 ? "" : level == 1 ? LIGHT : LIGHTEST; }
+    /** With light effects: what of "lightest" is taken on while the GPU does not keep up with the smallest picture, the shadows first (hle_uecvar.c DM_UE_EASE). */
+    static final String EASE = "r.Shadow.MaxCSMResolution=1024 r.Shadow.CSM.MaxCascades=2 | r.AmbientOcclusionLevels=0";
     /** The renderer's switches for a frame rate and a level of effects (README "Speed"). */
     static java.util.List<String> speed(int fps, int effects, boolean safe) {
         ArrayList<String> e = new ArrayList<>(); int drawn = fps == Start.MADE ? 30 : fps; e.add("DM_FPS_TARGET=" + drawn); e.add("DM_VK_PACE=" + drawn); if (!safe) e.add("DM_VK_SKIP_NEW=1"); if (fps == Start.MADE) e.add("DM_FRAMEGEN=1");
         // Of the three ways to record a frame the one with the fewest late ones wherever the logs of 2026-12-25 let them be compared, on both devices. DM_PERF=728 in env.txt: that, and the picture's least size by the GPU's clock
         // (floor.inc), which nobody has played with yet
         // "Compatibility mode": recorded in the plainest way, for when something looks wrong
-        e.add(safe ? "DM_PERF=0" : "DM_PERF=216"); if (safe) e.add("DM_VK_INS=0");
-        // DM_UE_LOD=100 (lighter models of the characters) was on here from 2026-12-24 to 25: of all that changed after the last build with a party to be seen, the one thing about characters alone. In Tartarus they were black, on both devices
+        e.add(safe ? "DM_PERF=0" : "DM_PERF=216"); if (safe) { e.add("DM_VK_INS=0"); e.add("DM_UNSEEN=0"); }
+        // Characters' models by the size they are drawn at. Off from 2026-12-25 to 30, as a suspect for the black party; that was draw state left out (DM_VK_RESTATE)
+        if (!safe && effects > 0) e.add("DM_UE_LOD=100"); if (!safe && effects == 1) e.add("DM_UE_EASE=" + EASE);
         return e;
     }
     /** The 3D picture held at this part of 1080p, above 100 too: the game draws its output at 1080p whatever the screen, so more is drawn larger and shrunk. */
@@ -95,11 +98,11 @@ public class Game extends Activity implements SurfaceHolder.Callback, InputManag
         FrameLayout f = new FrameLayout(this); f.setBackgroundColor(Color.BLACK); view = new Picture169(this); view.getHolder().setFixedSize(WIDE, HIGH); view.getHolder().addCallback(this); f.addView(view, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); touch = new TouchView(this); f.addView(touch);
         note = new TextView(this); note.setTextColor(Color.WHITE); note.setTextSize(18); note.setText("Starting"); f.addView(note, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); setContentView(f);
         File dir = getExternalFilesDir(null); if (dir == null || !Start.missing(dir).isEmpty()) { finish(); return; }
-        String rom = dir.getPath() + "/RomFS.img"; if (!new File(rom).isFile()) { ParcelFileDescriptor n = Setup.open(this); if (n == null) { finish(); return; } rom = "/proc/self/fd/" + n.detachFd(); }   // the .nup itself, open for as long as the game runs
+        String rom = dir.getPath() + "/RomFS.img"; if (!Setup.image(dir)) { ParcelFileDescriptor n = Setup.data(this, dir) ? Setup.open(this) : null; if (n == null) { finish(); return; } rom = "/proc/self/fd/" + n.detachFd(); }   // the .nup itself, open for as long as the game runs
         Setup.list(this, dir); System.loadLibrary("p3r"); String d = dir.getPath(), g = d + "/gpu/"; ArrayList<String> e = new ArrayList<>();
         for (String s : new String[]{"save", "temp", "sdmc", "system"}) new File(dir, s).mkdirs();
         e.add("DM_ROMFS=" + rom); e.add("DM_AOC_DIR=" + d + "/aoc"); e.add("DM_SAVE=" + d + "/save"); e.add("DM_TEMP=" + d + "/temp"); e.add("DM_SDCARD=" + d + "/sdmc"); e.add("DM_SYSTEM_DIR=" + d + "/system"); e.add("TMPDIR=" + getCacheDir().getPath()); e.add("DM_FONT_DIR=" + d + "/font");
-        e.add("DM_AUDIO=1"); e.add("DM_VK_SHADERS=" + g + "shaders.vks"); e.add("DM_VK_CACHE=" + g + "pipes.bin"); if (new File(g + "pipelines.vkp").isFile()) e.add("DM_VK_WARM=" + g + "pipelines.vkp"); if (new File(g + "pads.bin").isFile()) e.add("DM_PADS=" + g + "pads.bin");
+        e.add("DM_AUDIO=1"); e.add("DM_VK_SHADERS=" + g + "shaders.vks"); e.add("DM_VK_CACHE=" + g + "pipes.bin"); if (new File(g + "pipelines.vkp").isFile() && Starts.prepare(this, new File(g), Update.version(this) + " " + getIntent().getStringExtra("driver"))) e.add("DM_VK_WARM=" + g + "pipelines.vkp"); if (new File(g + "pads.bin").isFile()) e.add("DM_PADS=" + g + "pads.bin");
         int fps = getIntent().getIntExtra("fps", 60), effects = getIntent().getIntExtra("effects", 1); e.addAll(speed(fps, effects, getIntent().getBooleanExtra("safe", false)));
         pads = new Pads(getIntent().getIntExtra("pad", 0), getSharedPreferences("p3r", 0).getString("sends", "")); buttons = getIntent().getIntExtra("buttons", 0); getSystemService(InputManager.class).registerInputDeviceListener(this, ui);
         String set = picture(getIntent().getIntExtra("scale", 0), fps, effects > 0) + effects(effects); e.add("DM_UE_SET=" + set.trim());   // the 3D picture smaller, brought up to 1080p by the engine; menus stay at 1080p
@@ -125,7 +128,7 @@ public class Game extends Activity implements SurfaceHolder.Callback, InputManag
     @Override protected void onStart() { super.onStart(); if (second != null) second.start(); if (started && stopped) { stopped = false; focus(2); } }
     @Override protected void onResume() { super.onResume(); if (started) focus(3); }
     @Override protected void onPause() { super.onPause(); pads.clear(); touch.clear(); played = 0; if (started) { send(); focus(0); } }
-    @Override protected void onDestroy() { super.onDestroy(); getSystemService(InputManager.class).unregisterInputDeviceListener(this); }
+    @Override protected void onDestroy() { super.onDestroy(); if (box != null) box.dismiss(); getSystemService(InputManager.class).unregisterInputDeviceListener(this); }
     @Override protected void onStop() { super.onStop(); if (second != null) second.stop(); if (started) { stopped = true; focus(1); } }
     @Override public void onBackPressed() { }   // the controller's B must not close the game
     @Override public void onWindowFocusChanged(boolean on) {
@@ -183,9 +186,10 @@ public class Game extends Activity implements SurfaceHolder.Callback, InputManag
 
     /** From the game, on a thread of its own: a text box; textDone answers. */
     static void askText(String title, String sub, String guide, String initial, int max) {
-        Game g = self; g.ui.post(() -> {
+        Game g = self; if (g == null) { textDone(null); return; } g.ui.post(() -> { try {
+            if (g.isFinishing() || g.isDestroyed()) { textDone(null); return; } boolean[] said = new boolean[1];   // the game waits for an answer: exactly one, whatever becomes of the box
             EditText t = new EditText(g); t.setText(initial); t.setHint(guide); t.setSingleLine(); if (max > 0) t.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)}); t.setSelection(t.getText().length());
-            new AlertDialog.Builder(g).setTitle(title.isEmpty() ? "Text" : title).setMessage(sub.isEmpty() ? null : sub).setView(t).setPositiveButton("OK", (d, i) -> textDone(t.getText().toString().getBytes(StandardCharsets.UTF_8))).setNegativeButton("Cancel", (d, i) -> textDone(null)).setOnCancelListener(d -> textDone(null)).show();
-        });
+            g.box = new AlertDialog.Builder(g).setTitle(title.isEmpty() ? "Text" : title).setMessage(sub.isEmpty() ? null : sub).setView(t).setPositiveButton("OK", (d, i) -> { said[0] = true; textDone(t.getText().toString().getBytes(StandardCharsets.UTF_8)); }).setNegativeButton("Cancel", null).setOnDismissListener(d -> { g.box = null; if (!said[0]) { said[0] = true; textDone(null); } }).show();
+        } catch (RuntimeException x) { android.util.Log.w("p3r", "text box", x); textDone(null); } });
     }
 }

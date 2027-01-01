@@ -1,6 +1,6 @@
 // The window: part of nvn_vk.c. The front end hands over its native window (ANativeWindow on Android, HWND in the PC test) and takes it back; a present copies the game's picture into the swapchain, turned as the panel is mounted (turn.inc)
-enum { WSLOT = 6, WIMG = 8 };   // WSLOT: acquires under way; two a present with a picture between the game's (fgen.inc), three presents deep either way
-static struct { pthread_mutex_t mu; VkSurfaceKHR sf; VkSwapchainKHR sc; VkImage im[WIMG]; VkSemaphore acq[WSLOT], rel[WIMG]; uint64_t f[WSLOT]; uint32_t n, w, h, iw, ih; VkFormat fmt; VkSurfaceTransformFlagBitsKHR tf; int srgb, redo, turn, sub; unsigned k; } W = {.mu = PTHREAD_MUTEX_INITIALIZER};   // w, h: as the player sees it; iw, ih: its images, turned clockwise by turn degrees; tf: the panel's when they were made
+enum { WSLOT = 6, WIMG = 32 };   // WSLOT: acquires under way; two a present with a picture between the game's (fgen.inc), three presents deep either way
+static struct { pthread_mutex_t mu; void *native; VkSurfaceKHR sf; VkSwapchainKHR sc; VkImage im[WIMG]; VkSemaphore acq[WSLOT], rel[WIMG]; uint64_t f[WSLOT]; uint32_t n, w, h, iw, ih; VkFormat fmt; VkSurfaceTransformFlagBitsKHR tf; int srgb, redo, turn, sub, lost; unsigned k; } W = {.mu = PTHREAD_MUTEX_INITIALIZER};   // w, h: as the player sees it; iw, ih: its images, turned clockwise by turn degrees; tf: the panel's when they were made
 static _Atomic int g_has_window; uint8_t *vk_window_peek, *vk_window_peek2;   // vk_test.c: (2: of its second picture, fgen.inc) the next present's picture as the player sees it, RGBA rows
 #include "turn.inc"
 
@@ -9,18 +9,18 @@ static void win_drop(void) {   // W.mu held
     for (int i = 0; i < WIMG; i++) if (W.rel[i]) { vkDestroySemaphore(g_dev, W.rel[i], NULL); W.rel[i] = VK_NULL_HANDLE; }
     for (int i = 0; i < WSLOT; i++) { if (W.acq[i]) vkDestroySemaphore(g_dev, W.acq[i], NULL); W.acq[i] = VK_NULL_HANDLE; W.f[i] = 0; }
 }
+static int win_surf(void) {   // W.mu held: the window's surface, made anew. 0: none
+    win_drop(); if (W.sf) vkDestroySurfaceKHR(g_inst, W.sf, NULL); W.sf = VK_NULL_HANDLE; if (!W.native || !g_can_window) return 0;
+    VkResult (VKAPI_PTR *mk)(VkInstance, const surf_info *, const VkAllocationCallbacks *, VkSurfaceKHR *) = (VkResult (VKAPI_PTR *)(VkInstance, const surf_info *, const VkAllocationCallbacks *, VkSurfaceKHR *))g_gipa(g_inst, SURFACE_FN);
+    surf_info si = {(VkStructureType)SURF_TYPE, .window = W.native}; VkResult r = mk ? mk(g_inst, &si, NULL, &W.sf) : VK_ERROR_EXTENSION_NOT_PRESENT; VkBool32 ok = 0;
+    if (r) { RED_FEW(4, "no surface for the window (%d)", (int)r); W.sf = VK_NULL_HANDLE; return 0; }
+    if (vkGetPhysicalDeviceSurfaceSupportKHR(g_pd, g_qfam, W.sf, &ok) || !ok) { RED_FEW(4, "this queue cannot present to the window"); vkDestroySurfaceKHR(g_inst, W.sf, NULL); W.sf = VK_NULL_HANDLE; return 0; }
+    return 1;
+}
 // Any thread. NULL: the window goes away, and nothing uses it once this returns (Android's surfaceDestroyed)
 void vk_window_set(void *native) {
-    mtl_init(); pthread_mutex_lock(&W.mu); win_drop(); if (W.sf) vkDestroySurfaceKHR(g_inst, W.sf, NULL); W.sf = VK_NULL_HANDLE; atomic_store(&g_has_window, 0);
-    if (native && !g_can_window) RED_FEW(1, "the driver has no surfaces or swapchains: no picture");
-    else if (native) {
-        VkResult (VKAPI_PTR *mk)(VkInstance, const surf_info *, const VkAllocationCallbacks *, VkSurfaceKHR *) = (VkResult (VKAPI_PTR *)(VkInstance, const surf_info *, const VkAllocationCallbacks *, VkSurfaceKHR *))g_gipa(g_inst, SURFACE_FN);
-        surf_info si = {(VkStructureType)SURF_TYPE, .window = native}; VkResult r = mk ? mk(g_inst, &si, NULL, &W.sf) : VK_ERROR_EXTENSION_NOT_PRESENT; VkBool32 ok = 0;
-        if (r) { RED_FEW(4, "no surface for the window (%d)", (int)r); W.sf = VK_NULL_HANDLE; }
-        else if (vkGetPhysicalDeviceSurfaceSupportKHR(g_pd, g_qfam, W.sf, &ok) || !ok) { RED_FEW(4, "this queue cannot present to the window"); vkDestroySurfaceKHR(g_inst, W.sf, NULL); W.sf = VK_NULL_HANDLE; }
-        else atomic_store(&g_has_window, 1);
-    }
-    pthread_mutex_unlock(&W.mu);
+    mtl_init(); pthread_mutex_lock(&W.mu); atomic_store(&g_has_window, 0); W.native = native; W.lost = 0;
+    if (native && !g_can_window) RED_FEW(1, "the driver has no surfaces or swapchains: no picture"); atomic_store(&g_has_window, win_surf()); pthread_mutex_unlock(&W.mu);
 }
 void vk_window_size(uint32_t *w, uint32_t *h) { pthread_mutex_lock(&W.mu); *w = W.w; *h = W.h; pthread_mutex_unlock(&W.mu); }
 int mtl_has_window(void) { return atomic_load(&g_has_window); }
@@ -34,11 +34,11 @@ static VkPresentTimeGOOGLE pace_time(int next, int half) {   // W.mu held; befor
     uint64_t w = (next ? pace_next(&PC_.p, now_ns()) : PC_.p.last) + (half ? PC_.p.step / 2 : 0); PC_.id++; PC_.want[PC_.id % 16] = w; return (VkPresentTimeGOOGLE){PC_.id, w};
 }
 static int win_make(int srgb) {
-    win_drop(); VkSurfaceCapabilitiesKHR c; if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(g_pd, W.sf, &c)) return 0;
+    win_drop(); VkSurfaceCapabilitiesKHR c; VkResult r = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(g_pd, W.sf, &c); W.lost = r == VK_ERROR_SURFACE_LOST_KHR; if (r) return 0;
     W.w = c.currentExtent.width; W.h = c.currentExtent.height; if (W.w == ~0u) { W.w = c.minImageExtent.width > 1920 ? c.minImageExtent.width : 1920; W.h = c.minImageExtent.height > 1080 ? c.minImageExtent.height : 1080; } if (!W.w || !W.h) return 0;   // minimized
     int as = turn_env(); W.sub = 0; W.tf = c.currentTransform; W.turn = as >= 0 ? as : c.supportedTransforms & c.currentTransform ? turn_of(c.currentTransform) : 0; W.iw = W.w; W.ih = W.h;   // the window's size is given upright, whatever its panel's turn
     int quarter = W.turn % 180 != 0; if (quarter && as > 0) { W.w = W.ih; W.h = W.iw; } else if (quarter) { W.iw = W.h; W.ih = W.w; }
-    VkSurfaceFormatKHR f[64]; uint32_t nf = 64, pick = ~0u; VkResult r = vkGetPhysicalDeviceSurfaceFormatsKHR(g_pd, W.sf, &nf, f); if (r < 0 || !nf) return 0;
+    VkSurfaceFormatKHR f[64]; uint32_t nf = 64, pick = ~0u; r = vkGetPhysicalDeviceSurfaceFormatsKHR(g_pd, W.sf, &nf, f); if (r < 0 || !nf) return 0;
     const VkFormat want[2][2] = {{VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_B8G8R8A8_UNORM}, {VK_FORMAT_R8G8B8A8_SRGB, VK_FORMAT_B8G8R8A8_SRGB}};   // the picture's own kind: a blit between an sRGB image and a plain one converts the values
     for (int a = 0; a < 2 && pick == ~0u; a++) for (uint32_t i = 0; i < nf; i++) if (f[i].format == want[srgb][a] && f[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) { pick = i; break; }
     if (pick == ~0u) { RED_FEW(2, "the window takes no 8-bit %s picture: colours will be off", srgb ? "sRGB" : "plain"); pick = 0; }
@@ -48,9 +48,9 @@ static int win_make(int srgb) {
         .imageUsage = (quarter ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : VK_IMAGE_USAGE_TRANSFER_DST_BIT) | (vk_window_peek ? c.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0), .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
         .preTransform = W.turn && as < 0 ? c.currentTransform : c.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR : c.currentTransform,
         .compositeAlpha = c.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR ? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR : VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR, .presentMode = VK_PRESENT_MODE_FIFO_KHR, .clipped = 1};
-    r = vkCreateSwapchainKHR(g_dev, &sc, NULL, &W.sc); if (r) { RED_FEW(4, "no swapchain of %ux%u (%d)", W.iw, W.ih, (int)r); W.sc = VK_NULL_HANDLE; return 0; }
-    W.n = 0; CK(vkGetSwapchainImagesKHR(g_dev, W.sc, &W.n, NULL)); if (W.n > WIMG) die("[vk] a swapchain of %u images", W.n);
-    CK(vkGetSwapchainImagesKHR(g_dev, W.sc, &W.n, W.im)); VkSemaphoreCreateInfo si = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    r = vkCreateSwapchainKHR(g_dev, &sc, NULL, &W.sc); if (r) { RED_FEW(4, "no swapchain of %ux%u (%d)", W.iw, W.ih, (int)r); W.sc = VK_NULL_HANDLE; W.lost = r == VK_ERROR_SURFACE_LOST_KHR; return 0; }
+    W.n = 0; if ((r = vkGetSwapchainImagesKHR(g_dev, W.sc, &W.n, NULL)) || W.n > WIMG || (r = vkGetSwapchainImagesKHR(g_dev, W.sc, &W.n, W.im))) { RED_FEW(4, "a swapchain of %u images (%d)", W.n, (int)r); win_drop(); return 0; }
+    VkSemaphoreCreateInfo si = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     for (uint32_t i = 0; i < W.n; i++) CK(vkCreateSemaphore(g_dev, &si, NULL, &W.rel[i]));
     for (int i = 0; i < WSLOT; i++) CK(vkCreateSemaphore(g_dev, &si, NULL, &W.acq[i]));
     W.fmt = f[pick].format; W.srgb = srgb; W.redo = 0; if (quarter) { turn_views(1); turn_pipe(W.fmt); } pace_new(); LOG("[vk] window: %ux%u, %u images of %ux%u, format %d, transform %#x of %#x, turned by %d", W.w, W.h, W.n, W.iw, W.ih, (int)W.fmt, (unsigned)sc.preTransform, (unsigned)c.currentTransform, W.turn); return 1;
@@ -62,11 +62,12 @@ static void win_layout(VkImageLayout from, VkImageLayout to, VkImage im) {
 }
 static int win_get(int srgb, uint32_t *ix_, unsigned *s_) {   // W.mu held: the window's next image and the slot of its semaphore; 0: none
     uint32_t ix = 0; VkResult r = VK_ERROR_OUT_OF_DATE_KHR; unsigned s = 0;
+    if (W.lost || (W.native && !W.sf)) { static uint64_t n; if (W.lost || !(n++ % 60)) { RED_FEW(4, "the window's surface was lost: a new one"); W.lost = 0; win_surf(); } }   // some drivers lose it when the screen goes off or changes; Android gives no new window then
     if (W.sub && !(W.k % 8)) { VkSurfaceCapabilitiesKHR c; W.sub = 0; if (W.sf && !vkGetPhysicalDeviceSurfaceCapabilitiesKHR(g_pd, W.sf, &c) && c.currentTransform != W.tf) W.redo = 1; }   // the device was turned over: until then the system turns the old pictures rightly, at its price
     for (int go = 0; W.sf && go < 2; go++) {
         if ((!W.sc || W.redo || W.srgb != srgb) && !win_make(srgb)) break;
         s = W.k % WSLOT; HI(HI_GPU, wait_fence(W.f[s], UINT64_MAX)); HI(HI_SCREEN, r = vkAcquireNextImageKHR(g_dev, W.sc, 1000000000ull, W.acq[s], VK_NULL_HANDLE, &ix)); W.sub |= r == VK_SUBOPTIMAL_KHR && turn_env() < 0; if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) break;
-        if (r != VK_ERROR_OUT_OF_DATE_KHR) { RED_FEW(4, "no image from the window (%d)", (int)r); if (r != VK_TIMEOUT && r != VK_NOT_READY) W.redo = 1; break; }
+        if (r != VK_ERROR_OUT_OF_DATE_KHR) { RED_FEW(4, "no image from the window (%d)", (int)r); if (r != VK_TIMEOUT && r != VK_NOT_READY) W.redo = 1; W.lost = r == VK_ERROR_SURFACE_LOST_KHR; break; }
         W.redo = 1;
     }
     if (!W.sc || (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR)) return 0;
@@ -93,7 +94,8 @@ static void win_put(const win_pic *i, const int *crop, unsigned flags, uint32_t 
     VkPresentInfoKHR pi = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .waitSemaphoreCount = 1, .pWaitSemaphores = &W.rel[ix], .swapchainCount = 1, .pSwapchains = &W.sc, .pImageIndices = &ix};
     VkPresentTimeGOOGLE pt; VkPresentTimesInfoGOOGLE ti = {VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, NULL, 1, &pt}; if (g_can_pace) { pt = pace_time(next, half); pi.pNext = &ti; }
     sp_drain(); HI(HI_SCREEN, pthread_mutex_lock(&g_qmu); r = vkQueuePresentKHR(g_q, &pi); pthread_mutex_unlock(&g_qmu));
-    if (r == VK_ERROR_OUT_OF_DATE_KHR) W.redo = 1; else if (r < 0) { RED_FEW(4, "a present to the window failed (%d)", (int)r); W.redo = 1; } else W.sub |= r == VK_SUBOPTIMAL_KHR && turn_env() < 0;
+    { static int every = -1; static unsigned n; if (every < 0) { const char *e = getenv("DM_VK_TEST_LOST"); every = e ? atoi(e) : 0; } if (every > 0 && !(++n % (unsigned)every)) r = VK_ERROR_SURFACE_LOST_KHR; }   // test: every n-th present
+    if (r == VK_ERROR_OUT_OF_DATE_KHR) W.redo = 1; else if (r < 0) { RED_FEW(4, "a present to the window failed (%d)", (int)r); W.redo = 1; W.lost = r == VK_ERROR_SURFACE_LOST_KHR; } else W.sub |= r == VK_SUBOPTIMAL_KHR && turn_env() < 0;
 }
 static void win_present(const tex_t *t, const int crop[4], unsigned flags) {
     if (!atomic_load(&g_has_window)) return;

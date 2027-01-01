@@ -26,7 +26,7 @@ final class Screen {
     /** One setting: its name, and below it what is chosen. */
     static final class Row { final LinearLayout view; final TextView value; Row(LinearLayout v, TextView t) { view = v; value = t; } }
 
-    final FrameLayout root; final LinearLayout body; final TextView play, pick, update; final Row rate, picture, effects, pad, touch, second, gpu, safe, auto;
+    final FrameLayout root; final LinearLayout body; final TextView play, pick, update; final Row rate, picture, effects, pad, touch, second, gpu, safe, auto, report;
     private final Context c; private final float dp; private final View dot; private final TextView head, text; private final Bar bar; private final LinearLayout left;
 
     Screen(Context c, boolean wide) {
@@ -42,7 +42,7 @@ final class Screen {
         LinearLayout right = column(); right.setPadding(px(wide ? 32 : 28), px(20), px(28), px(20));
         LinearLayout g = group(right, "Picture and speed", true); rate = row(g, "Frame rate"); picture = row(g, "Picture"); effects = row(g, "Effects");
         g = group(right, "Controls", false); pad = row(g, "Controller"); touch = row(g, "Touch buttons"); second = row(g, "Second screen");
-        g = group(right, "System", false); gpu = row(g, "GPU driver"); safe = row(g, "Compatibility mode"); auto = row(g, "Updates");
+        g = group(right, "System", false); gpu = row(g, "GPU driver"); safe = row(g, "Compatibility mode"); auto = row(g, "Updates"); report = row(g, "Report a problem");
 
         if (wide) { body.setOrientation(LinearLayout.HORIZONTAL); body.addView(scroll(left), new LinearLayout.LayoutParams(0, -1, 0.42f)); body.addView(scroll(right), new LinearLayout.LayoutParams(0, -1, 0.58f)); }
         else { LinearLayout all = column(); all.addView(left); all.addView(right); body.addView(scroll(all), new LinearLayout.LayoutParams(-1, -1)); }

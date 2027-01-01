@@ -120,6 +120,8 @@ static void ue_mip_bias_tick(void) {
 // Lighter models make the picture larger again under dynamic resolution, which would ask for the heavier ones, and round it goes. So there is a gap, down at 10 % less, up at 30 % more; and each time going up had to
 // be taken back within 15 seconds, the next one waits twice as long, 2 to 32 seconds, unless the picture is far larger (another place). DM_UE_LOD_AB=<seconds>: on and off in turns (a measurement)
 __attribute__((weak)) unsigned dm_view_width(void) { return 0; }   // how wide the renderer last drew the 3D picture (nvn_vk.c), 0: not known
+// A figure of a menu is drawn into a picture of its own, 1920 wide beside a place of 672, and one setting holds for both: while there is such a picture the models are those for its size, at once and without the gap
+__attribute__((weak)) unsigned dm_side_width(void) { return 0; }
 typedef struct { float now; int since, up, wait; } lod_step;   // the scale in use; frames since the last change, since the last one up, and what going up waits
 static void lod_next(lod_step *l, float seen) {   // seen: what the drawn size asks for
     enum { SOON = 120, PROVEN = 900, LONGEST = 1920, NEVER = 1 << 20 };
@@ -141,49 +143,79 @@ static void ue_lod_tick(void) {
     unsigned w = dm_view_width(); uint8_t *base = NULL; uint64_t val; if (!w) return;
     for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) base = g_mod[i].base;
     if (!base || !rd((uint64_t)(uintptr_t)(base + off + 0x10), &val, sizeof val) || !val) return;   // not created yet
-    float s = (float)w / 1920 * part, was = l.now; slow = slow ? slow + (s - slow) / 32 : s; lod_next(&l, slow);
+    float s = (float)w / 1920 * part, was = l.now, now; slow = slow ? slow + (s - slow) / 32 : s; unsigned side = dm_side_width();
+    if (side > w && l.now) { now = (float)side / 1920 * part; if (now > 0.99f) now = 1; if (now < l.now) now = l.now; } else { lod_next(&l, slow); now = l.now; }
     if (ab > 0 && tick++ % (uint64_t)ab == 0) { turn = !turn; LOG("[lod] turn: %s", turn ? "by the drawn size" : "the game's own"); }
     if (l.now != was && nlog < 40) { nlog++; LOG("main: characters' models at %.2f of their size on the screen (3D picture %u wide)", l.now, w); }
     for (int c = 0; c < 2; c++) {
         float cur, *p = (float *)(uintptr_t)(val + 4 * (uint64_t)c); if (!rd((uint64_t)(uintptr_t)p, &cur, sizeof cur) || !(cur > 0 && cur <= 16)) continue;
         if (!put[c] || cur != put[c]) own[c] = cur;   // the game's, or written by it again
-        float want = turn ? own[c] * l.now : own[c]; put[c] = want; if (cur == want) continue;
+        float want = turn ? own[c] * now : own[c]; put[c] = want; if (cur == want) continue;
         dm_guest_write_prepare(p, sizeof *p); __atomic_store_n((uint32_t *)p, *(uint32_t *)&want, __ATOMIC_RELAXED);
     }
 }
 
 // The least the 3D picture may shrink to can be higher than what is set, while the GPU has clock to spare (android/floor.inc); never above the most that is set
 __attribute__((weak)) float dm_pic_floor(void) { return 0; }
+// The most it may grow to while the place behind a menu is not drawn, and just after: the size it had (android/unseen.inc). 0: as set
+__attribute__((weak)) float dm_pic_ceiling(void) { return 0; }
+// DM_UE_EASE="<name>=<value> .. | <name>=<value> ..": like DM_UE_SET, but only while the GPU needs longer than a frame may take with the 3D picture at its smallest, where dynamic resolution has nothing left to give
+// (the Thor in Tartarus: 17.6 ms on average in the frames that came late, 672 wide all the time). One step at a time: what stands before the first bar, then what stands behind it. The game's own values come back once
+// there is room, and a step that had to be taken again within half a minute stays twice as long the next time. DM_UE_EASE_AB=<seconds>: all steps on and off in turns, whatever the GPU does (a measurement)
+__attribute__((weak)) void dm_gpu_count(uint64_t *ns, uint64_t *frames) { *ns = *frames = 0; }   // perf.c
+__attribute__((weak)) int dm_unseen(void) { return 0; }                                          // unseen.inc
+typedef struct { float ms; int step, over, under, since, off, hold; } ease_t;   // the GPU's time a frame, smoothed; the step in use; frames over and under; frames since the last change, since a step was taken back
+static int ease_next(ease_t *s, float ms, float frame, int smallest, int steps) {   // at each present; frame: what one may take, ms; smallest: the picture has the least size it may have
+    enum { SOON = 90, HOLD = 600, LONGEST = 9600, PROVEN = 1800, NEVER = 1 << 20 };
+    if (!s->hold) { s->hold = HOLD; s->off = s->since = NEVER; }
+    if (ms > 2 * frame) ms = 2 * frame; s->ms = s->ms ? s->ms + (ms - s->ms) / 32 : ms; if (s->since < NEVER) s->since++; if (s->off < NEVER) s->off++;
+    int over = smallest && s->ms > 0.97f * frame, under = !smallest || s->ms < 0.8f * frame; s->over = over ? s->over + 1 : s->over > 2 ? s->over - 2 : 0; s->under = under ? s->under + 1 : 0;
+    if (s->over >= SOON && s->since >= 2 * SOON && s->step < steps) { s->hold = s->off < PROVEN ? (s->hold * 2 < LONGEST ? s->hold * 2 : LONGEST) : s->step ? s->hold : HOLD; s->step++; s->since = s->over = s->under = 0; }
+    else if (s->step && s->under >= SOON && s->since >= s->hold) { s->step--; s->since = s->off = s->over = s->under = 0; }
+    return s->step;
+}
 // DM_UE_SET="<name>=<value> ...": any of the variables the rewriter names (ue_cvar.py SETTINGS), kept at that value whatever the game writes. A value with a point is a float, one without an integer:
 // as the engine declares it (r.ContactShadows=0, r.TemporalAA.HistoryScreenPercentage=100.0). Those the engine keeps in a global of its own (UE_REF) have one copy, the others one for each thread
 static void ue_set_tick(void) {
-    static struct { char name[48]; uint64_t off; int ref, flt, told; union { int32_t i; float f; uint32_t u; } v; } set[32]; static int n = -1, least = -1; static float own, most;
+    static struct { char name[48]; uint64_t off; int ref, flt, told, step; union { int32_t i; float f; uint32_t u; } v, was[2]; uint8_t put[2]; } set[32]; static int n = -1, least = -1, top = -1, steps, ab; static float own, most, frame; static ease_t ease;   // step: 0 always, else from that step of DM_UE_EASE on; was, put: the game's value under it
     if (!n) return;
     uint8_t *base = NULL; const module_t *m = NULL;
     for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) { m = &g_mod[i]; base = g_mod[i].base; }
     if (!base) return;
     if (n < 0) {
-        n = 0; const char *e = getenv("DM_UE_SET"); if (!e) return;
+        n = 0; for (int from = 0; from < 2; from++) { const char *var = from ? "DM_UE_EASE" : "DM_UE_SET", *e = getenv(var); int step = from; if (!e) continue;
         for (const char *p = e; *p && n < 32; ) {
-            while (*p == ' ' || *p == ';') p++; size_t l = strcspn(p, "=; "); if (!l) break;
-            const char *v = p + l; if (*v != '=' || l >= sizeof set[0].name) { LOG("[RED] DM_UE_SET: not understood at \"%.40s\"", p); break; }
+            while (*p == ' ' || *p == ';' || (from && *p == '|')) step += *p++ == '|'; size_t l = strcspn(p, "=; "); if (!l) break;
+            const char *v = p + l; if (*v != '=' || l >= sizeof set[0].name) { LOG("[RED] %s: not understood at \"%.40s\"", var, p); break; }
             char t[32]; size_t vl = strcspn(++v, "; "); if (!vl || vl >= sizeof t) break; memcpy(t, v, vl); t[vl] = 0;
             memcpy(set[n].name, p, l); set[n].name[l] = 0; p = v + vl; int k = 0;
             while (k < m->n_ue_cvar && strcmp(m->ue_cvar[k].name, set[n].name)) k++;
-            if (k == m->n_ue_cvar) { LOG("[RED] main: Unreal %s not found by the rewriter (ue_cvar.py SETTINGS): DM_UE_SET leaves it", set[n].name); continue; }
+            if (k == m->n_ue_cvar) { LOG("[RED] main: Unreal %s not found by the rewriter (ue_cvar.py SETTINGS): %s leaves it", set[n].name, var); continue; }
+            int twice = 0; while (twice < n && strcmp(set[twice].name, set[n].name)) twice++; if (from && twice < n) continue;   // DM_UE_SET has it for good
             set[n].off = m->ue_cvar[k].off; set[n].ref = m->ue_cvar[k].ref; if ((set[n].flt = strchr(t, '.') != NULL)) set[n].v.f = strtof(t, NULL); else set[n].v.i = atoi(t);
-            if (set[n].flt && !strcmp(set[n].name, "r.DynamicRes.MinScreenPercentage")) { least = n; own = set[n].v.f; } if (set[n].flt && !strcmp(set[n].name, "r.DynamicRes.MaxScreenPercentage")) most = set[n].v.f;
-            n++;
-        }
-        if (!n) return;
+            if (set[n].flt && !strcmp(set[n].name, "r.DynamicRes.MinScreenPercentage")) { least = n; own = set[n].v.f; } if (set[n].flt && !strcmp(set[n].name, "r.DynamicRes.MaxScreenPercentage")) { top = n; most = set[n].v.f; }
+            set[n].step = step; if (step > steps) steps = step; n++;
+        } }
+        if (!n) return; const char *e = getenv("DM_FPS_TARGET"); int fps = e ? atoi(e) : 0; frame = 1000.0f / (float)(fps > 0 ? fps : 60); e = getenv("DM_UE_EASE_AB"); ab = e ? atoi(e) * 60 : 0;
+        if (steps) LOG("main: under a full GPU, with the 3D picture at its smallest: %s (DM_UE_EASE)%s", getenv("DM_UE_EASE"), ab > 0 ? ", on and off in turns" : "");
+    }
+    if (steps) {
+        static uint64_t ns0, f0, tick; static int nlog; uint64_t ns, f; dm_gpu_count(&ns, &f); int was = ease.step; unsigned w = dm_view_width();
+        if (ab > 0) ease.step = tick++ / (uint64_t)ab % 2 ? steps : 0;
+        else if (f > f0 && f0 && w && !dm_unseen()) ease_next(&ease, (float)(ns - ns0) / (float)(f - f0) / 1e6f, frame, least < 0 || (float)w <= set[least].v.f * 19.2f + 16, steps);
+        f0 = f; ns0 = ns; static uint64_t sns, sf; if (!sf) { sns = ns; sf = f; }
+        if (ease.step != was) { if (nlog < 200 && f > sf) { nlog++; LOG("[ease] step %d of %d; at step %d the GPU took %.2f ms a frame over %llu frames; the 3D picture %u wide", ease.step, steps, was, (double)(ns - sns) / (double)(f - sf) / 1e6, (unsigned long long)(f - sf), w); } sns = ns; sf = f; }
     }
     if (least >= 0) { float f = dm_pic_floor(); if (f > most) f = most; set[least].v.f = f > own ? f : own; }
+    if (top >= 0) { float f = dm_pic_ceiling(), lo = least >= 0 ? set[least].v.f : 0; set[top].v.f = !(f > 0) || f >= most ? most : f > lo ? f : lo; }
     for (int i = 0; i < n; i++) {
         uint64_t at = (uint64_t)(uintptr_t)(base + set[i].off); if (!set[i].ref && (!rd(at + 0x10, &at, sizeof at) || !at)) continue;   // not created yet
         for (int c = 0; c < (set[i].ref ? 1 : 2); c++) {
-            uint32_t cur, *p = (uint32_t *)(uintptr_t)(at + 4 * (uint64_t)c); if (!rd((uint64_t)(uintptr_t)p, &cur, sizeof cur) || cur == set[i].v.u) continue;
+            uint32_t cur, *p = (uint32_t *)(uintptr_t)(at + 4 * (uint64_t)c); if (!rd((uint64_t)(uintptr_t)p, &cur, sizeof cur)) continue;
+            if (set[i].step > ease.step) { if (set[i].put[c] && cur == set[i].v.u) { dm_guest_write_prepare(p, sizeof *p); __atomic_store_n(p, set[i].was[c].u, __ATOMIC_RELAXED); } set[i].put[c] = 0; continue; }   // the game's again, unless it has written since
+            if (cur == set[i].v.u) continue; if (set[i].step) { set[i].was[c].u = cur; set[i].put[c] = 1; }
             dm_guest_write_prepare(p, sizeof *p); __atomic_store_n(p, set[i].v.u, __ATOMIC_RELAXED);
-            if (set[i].told++ < 3) { if (set[i].flt) { float o; memcpy(&o, &cur, 4); LOG("main: Unreal %s %g → %g (DM_UE_SET)", set[i].name, o, set[i].v.f); } else LOG("main: Unreal %s %d → %d (DM_UE_SET)", set[i].name, (int)cur, set[i].v.i); }
+            if (!set[i].step && set[i].told++ < 3) { if (set[i].flt) { float o; memcpy(&o, &cur, 4); LOG("main: Unreal %s %g → %g (DM_UE_SET)", set[i].name, o, set[i].v.f); } else LOG("main: Unreal %s %d → %d (DM_UE_SET)", set[i].name, (int)cur, set[i].v.i); }
         }
     }
 }

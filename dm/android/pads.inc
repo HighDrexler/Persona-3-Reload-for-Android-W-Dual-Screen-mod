@@ -19,14 +19,15 @@ static int pads_open(void) {
 }
 static void pads_put(img *i, const pad_sheet *s, int style) {   // the places of one texture, in one copy
     const uint8_t *b = style ? s->st + 16ull * s->nb * (unsigned)(style - 1) : s->own; if (!b || !s->nr) return;
-    VkBuffer sb; uint64_t so; uint8_t *p = stage_take(16ull * s->nb, &sb, &so); memcpy(p, b, 16ull * s->nb); VkBufferImageCopy *c = calloc(s->nr, sizeof *c); if (!c) die("[vk] memory"); uint64_t at = so;
-    for (uint32_t k = 0; k < s->nr; k++) { const uint16_t *r = s->r + 4 * k; c[k] = (VkBufferImageCopy){.bufferOffset = at, .imageSubresource = {i->asp, 0, 0, 1}, .imageOffset = {r[0] * 4, r[1] * 4, 0}, .imageExtent = {r[2] * 4u, r[3] * 4u, 1}}; at += 16ull * r[2] * r[3]; }
+    VkBuffer sb; uint64_t so; int f = i->k.d.format; uint64_t of = i->bcx ? bcx_size(f, 4, 4) : 16; uint8_t *p = stage_take(of * s->nb, &sb, &so); if (!i->bcx) memcpy(p, b, 16ull * s->nb);   // of: bytes a block takes in the image
+    VkBufferImageCopy *c = calloc(s->nr, sizeof *c); if (!c) die("[vk] memory"); uint64_t at = so;
+    for (uint32_t k = 0; k < s->nr; k++) { const uint16_t *r = s->r + 4 * k; c[k] = (VkBufferImageCopy){.bufferOffset = at, .imageSubresource = {i->asp, 0, 0, 1}, .imageOffset = {r[0] * 4, r[1] * 4, 0}, .imageExtent = {r[2] * 4u, r[3] * 4u, 1}}; if (i->bcx) { bcx_rows(f, b, 16u * r[2], r[2] * 4u, r[3] * 4u, 0, r[3], p + (at - so)); b += 16u * r[2] * r[3]; } at += of * r[2] * r[3]; }
     vkCmdCopyBufferToImage(xfer(), sb, i->h, VK_IMAGE_LAYOUT_GENERAL, s->nr, c); free(c);
 }
 static int pads_now(void) { int s = atomic_load(&g_pad_style); return s > 0 && s <= PD.nst ? s : 0; }
 static void pads_forget(const img *i) { pthread_mutex_lock(&g_pad_mu); int n = 0; for (int k = 0; k < PD.nim; k++) if (PD.im[k].i != i) PD.im[n++] = PD.im[k]; PD.nim = n; pthread_mutex_unlock(&g_pad_mu); }
 static int pads_size(const img *i) {   // could it be a sheet: before anything is read
-    if ((i->f != VK_FORMAT_BC7_UNORM_BLOCK && i->f != VK_FORMAT_BC7_SRGB_BLOCK) || i->levels != 1 || i->layers != 1 || i->is3d || !pads_open()) return 0;
+    if ((i->k.d.format != 0x4D && i->k.d.format != 0x4E) || i->levels != 1 || i->layers != 1 || i->is3d || !pads_open()) return 0;
     for (int k = 0; k < PD.n; k++) if (PD.s[k].w == i->w && PD.s[k].h == i->h_) return 1; return 0;
 }
 static pad_sheet *pads_find(img *i, const uint8_t *d, uint64_t row) {   // all of a texture is written just now, from these rows of blocks: which sheet, or none

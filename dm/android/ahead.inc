@@ -24,7 +24,8 @@ static int screen_now(float w, float h, uint64_t present) { return g_screen.run 
 static int skip_new(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_VK_SKIP_NEW"); v = e && atoi(e) > 0; if (v) VLOG("a draw whose pipeline is not ready yet is left out (DM_VK_SKIP_NEW)"); } return v; }
 static unsigned pipe_slow(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_VK_PIPE_SLOW"); v = e ? atoi(e) : 0; } return (unsigned)v; }   // test: every pipeline takes this many ms more
 static void pq_build(pmake *m) {   // on any thread; PQ.mu not held
-    uint64_t t = now_ns(); VkPipeline p = VK_NULL_HANDLE; VkResult r = m->cs ? vkCreateComputePipelines(g_dev, g_pcache, 1, &m->cc, NULL, &p) : vkCreateGraphicsPipelines(g_dev, g_pcache, 1, &m->gc, NULL, &p);
+    uint64_t t = now_ns(); VkPipeline p = VK_NULL_HANDLE; VkResult r = VK_SUCCESS; for (int i = 0; i < m->ns; i++) if (!m->st[i].module) r = VK_ERROR_INITIALIZATION_FAILED;
+    for (int go = 0; !r && go < 2; go++) { r = m->cs ? vkCreateComputePipelines(g_dev, g_pcache, 1, &m->cc, NULL, &p) : vkCreateGraphicsPipelines(g_dev, g_pcache, 1, &m->gc, NULL, &p); if (go || (r != VK_ERROR_OUT_OF_DEVICE_MEMORY && r != VK_ERROR_OUT_OF_HOST_MEMORY)) break; r = VK_SUCCESS; mem_room(); }   // out of memory: once more after making room
     for (int i = 0; i < m->ns; i++) vkDestroyShaderModule(g_dev, m->st[i].module, NULL);
     if (r) { RED_FEW(32, "the pipeline of %016llx + %016llx is refused (%d)", m->a, m->b, (int)r); p = VK_NULL_HANDLE; }
     if (pipe_slow()) usleep(pipe_slow() * 1000);

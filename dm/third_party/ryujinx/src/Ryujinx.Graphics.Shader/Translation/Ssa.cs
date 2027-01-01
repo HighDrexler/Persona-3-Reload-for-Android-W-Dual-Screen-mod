@@ -383,7 +383,8 @@ namespace Ryujinx.Graphics.Shader.Translation
         {
             if (reg.Type == RegisterType.Gpr)
             {
-                return reg.Index;
+                // The mask clears the register's upper half: ILCompiler 10.0.16 for arm64 leaves the type there and LocalDefMap.Add then stores 4 GB x 8 away
+                return reg.Index & 0xffff;
             }
             else if (reg.Type == RegisterType.Predicate)
             {

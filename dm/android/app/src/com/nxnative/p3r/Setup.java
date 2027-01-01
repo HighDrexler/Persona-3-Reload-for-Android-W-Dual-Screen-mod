@@ -17,6 +17,16 @@ final class Setup {
     static native int percent();
     static native int shadersDone();
     static native void stop();
+    private static native long packed(int fd);
+    private static native String unpack(int fd, String dir);
+    static native int unpacked();
+    private static native String error();
+    private static native String gpu();
+    /** The game is being unpacked out of a compressed .nup. */
+    static volatile boolean unpacking;
+    private static String gpu;
+    /** The device's own graphics driver: name, Vulkan version, what it lacks for the game, notes. Asked once, off the main thread the first time. */
+    static synchronized String[] graphics() { if (gpu == null) gpu = gpu(); return gpu.split("\\|", -1); }
     /** Goes up when the converter's output changes: shaders made by an older app are made again. */
     private static final String SHADERS = "2", ART = "3";
     /** The second screen's pack is being made, not the shaders. */
@@ -27,6 +37,9 @@ final class Setup {
     /** The picked file, opened; null when it is gone or the app may no longer read it. */
     static ParcelFileDescriptor open(Context c) { Uri u = nup(c); if (u == null) return null; try { return c.getContentResolver().openFileDescriptor(u, "r"); } catch (Exception e) { return null; } }
     static boolean readable(Context c) { try (ParcelFileDescriptor f = open(c)) { return f != null && f.getStatSize() > 0; } catch (Exception e) { return false; } }
+    static boolean image(File dir) { return Starts.image(new File(dir, "RomFS.img")); }
+    /** The game's data can be read: unpacked here (or put here by a PC), or in place in a .nup that is not compressed. */
+    static boolean data(Context c, File dir) { return image(dir) || !c.getSharedPreferences("p3r", 0).getBoolean("packed", false) && readable(c); }
     static boolean made(File dir) { for (String m : MODULES) if (!new File(dir, "mod/" + m + ".patched.bin").isFile()) return false; return new File(dir, "mod/done").isFile(); }
 
     private static byte[] asset(Context c, String name) throws java.io.IOException { try (InputStream in = c.getAssets().open(name)) { ByteArrayOutputStream p = new ByteArrayOutputStream(); byte[] b = new byte[1 << 16]; for (int n; (n = in.read(b)) > 0; ) p.write(b, 0, n); return p.toByteArray(); } }
@@ -54,32 +67,44 @@ final class Setup {
     static String run(Context c, Uri u, File dir) {
         try {
             new File(dir, "mod").mkdirs(); new File(dir, "aoc").mkdirs(); new File(dir, "gpu").mkdirs(); File rom = new File(dir, "RomFS.img"), done = new File(dir, "mod/done"), made = new File(dir, "gpu/shaders.made"), vks = new File(dir, "gpu/shaders.vks"); String bad;
-            boolean picked = u != null; if (!picked) u = nup(c);
-            ParcelFileDescriptor f = u == null ? null : c.getContentResolver().openFileDescriptor(u, "r");
+            boolean picked = u != null; android.content.SharedPreferences p = c.getSharedPreferences("p3r", 0);
+            if (picked) try { c.getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException e) { return "The app may not keep reading a file chosen there. Choose the .nup with the system's own file picker, from the device's storage."; }
+            ParcelFileDescriptor f = picked ? c.getContentResolver().openFileDescriptor(u, "r") : open(c); if (picked && f == null) return "The file cannot be opened. Copy the .nup to the device's own storage and choose it there.";
             try {
                 byte[] patch = asset(c, "code.patch"); String was = read(done);
                 if (f != null && (picked || !made(dir) || !was.equals(stamp(patch)))) {
                     if ((bad = check(f.getFd())) != null) return bad;
                     done.delete(); if ((bad = code(f.getFd(), patch, dir.getPath())) != null) return bad;
-                    if (picked) { c.getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); c.getSharedPreferences("p3r", 0).edit().putString("nup", u.toString()).commit(); }   // commit: the game's process reads it
+                    long z = packed(f.getFd()); if (z < 0) return error(); android.content.SharedPreferences.Editor e = p.edit().putBoolean("packed", z > 0); if (picked) e.putString("nup", u.toString()); e.commit();   // commit: the game's process reads it
                     write(done, stamp(patch).getBytes());
                 }
+                boolean code = true; for (String m : MODULES) code &= new File(dir, "mod/" + m + ".patched.bin").isFile();
+                if (f == null && (!code || !was.isEmpty() && !was.equals(stamp(patch)))) return "This version of the app needs your .nup once more. Choose it again.";
+                boolean packed = p.getBoolean("packed", false); if (!packed) { new File(dir, "RomFS.img.part").delete(); new File(dir, "RomFS.img.at").delete(); }   // left by another .nup
+                if (packed && !image(dir)) {
+                    if (f == null) return "Choose your .nup first.";
+                    unpacking = true; try { if ((bad = unpack(f.getFd(), dir.getPath())) != null) return bad; } finally { unpacking = false; }
+                }
+                boolean img = f == null || packed;
                 if (!vks.isFile() || made.isFile() && !read(made).equals(SHADERS)) {
-                    if (f == null && !rom.isFile()) return "Choose your .nup first.";
+                    if (f == null && !image(dir)) return "Choose your .nup first.";
                     if (dir.getUsableSpace() < 900L << 20 && !new File(vks.getPath() + ".part").isFile()) return "The shaders need 900 MB of free storage.";
                     if (!read(made).equals(SHADERS)) { vks.delete(); new File(vks.getPath() + ".part").delete(); new File(vks.getPath() + ".log").delete(); }   // another app's
                     write(made, SHADERS.getBytes());   // first: a library without it would pass for one a PC made
-                    if ((bad = shaders(f == null ? -1 : f.getFd(), f == null ? rom.getPath() : null, asset(c, "shaders.idx"), dir.getPath(), Math.max(1, Runtime.getRuntime().availableProcessors() - 1), false)) != null) return bad;
+                    // (tries2: 0.2.0 counted a fault of its converter) a try that ended with the app (memory, the converter itself): the next ones take less at once; what is done stays done
+                    int tries = p.getInt("tries2", 0), cores = Math.max(1, Runtime.getRuntime().availableProcessors() - 1); p.edit().putInt("tries2", tries + 1).commit();
+                    bad = shaders(img ? -1 : f.getFd(), img ? rom.getPath() : null, asset(c, "shaders.idx"), dir.getPath(), tries == 0 ? cores : tries == 1 ? Math.min(cores, 3) : 1, false); p.edit().putInt("tries2", 0).commit(); if (bad != null) return bad;
                 }
                 File list = new File(dir, "gpu/pipelines.vkp"); if (!list.isFile()) write(list, asset(c, "pipelines.vkp"));
                 if (!artMade(dir) && two(c)) {
-                    if (f == null && !rom.isFile()) return "Choose your .nup first.";
+                    if (f == null && !image(dir)) return "Choose your .nup first.";
                     if (dir.getUsableSpace() < 300L << 20) return "The second screen needs 300 MB of free storage.";
                     File pack = new File(dir, "companion.pack"); pack.delete(); write(new File(dir, "companion.made"), ART.getBytes()); art = true;   // four at a time: each holds whole pictures
-                    if ((bad = shaders(f == null ? -1 : f.getFd(), f == null ? rom.getPath() : null, asset(c, "art.idx"), dir.getPath(), Math.min(4, Math.max(1, Runtime.getRuntime().availableProcessors() - 1)), true)) != null) return bad;
+                    int tries = p.getInt("arttries2", 0), cores = Math.min(4, Math.max(1, Runtime.getRuntime().availableProcessors() - 1)); p.edit().putInt("arttries2", tries + 1).commit();
+                    bad = shaders(img ? -1 : f.getFd(), img ? rom.getPath() : null, asset(c, "art.idx"), dir.getPath(), tries == 0 ? cores : 1, true); p.edit().putInt("arttries2", 0).commit(); if (bad != null) return bad;
                 }
                 return null;
             } finally { art = false; if (f != null) f.close(); }
-        } catch (Exception e) { return "The setup could not be finished: " + e.getMessage(); }
+        } catch (Throwable e) { android.util.Log.w("p3r", "setup", e); return "The setup could not be finished: " + (e.getMessage() == null ? e.toString() : e.getMessage()); }   // running out of memory and a library that does not load are no Exceptions
     }
 }

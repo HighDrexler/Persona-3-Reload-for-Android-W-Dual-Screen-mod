@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.nxnative.p3r" android:versionCode="200" android:versionName="0.2.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.nxnative.p3r" android:versionCode="201" android:versionName="0.2.1">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34"/>
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x403000" android:required="true"/>
     <uses-feature android:name="android.hardware.gamepad" android:required="false"/>

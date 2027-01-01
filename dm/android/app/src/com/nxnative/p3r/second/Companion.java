@@ -62,7 +62,7 @@ public final class Companion implements DisplayManager.DisplayListener {
         if (!on || show != null) return;
         Display d = pick(); if (d == null) return;
         try { Show s = new Show(d); s.setOnDismissListener(x -> { if (show == s) { show = null; ui.postDelayed(this::place, 500); } }); s.show(); show = s; Log.i("p3r", "second screen on display " + d.getDisplayId()); say.accept("on display " + d.getDisplayId()); }
-        catch (WindowManager.InvalidDisplayException | SecurityException e) { Log.w("p3r", "second screen: " + e); say.accept("cannot show: " + e); }
+        catch (RuntimeException e) { Log.w("p3r", "second screen: " + e); say.accept("cannot show: " + e); }
     }
 
     private final class Show extends Presentation {

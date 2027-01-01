@@ -9,9 +9,14 @@
 // DM_NO_BC_BC7=rgba8 keeps BC7 decompressed (the A/B reference). Checked against the GPU's own ASTC decoder by dm/gfx/tests/t_bc7astc_hw.m.
 #include "nvn_bc2astc.h"
 #include "bc2astc_core.h"
+#ifndef BCDEC_IMPLEMENTATION   // else its file is already part of this one
 #define BCDEC_BC4BC5_PRECISE   // as nvn_bcdec.c declares it
 #include "../../third_party/bcdec/bcdec.h"   // declarations only: nvn_bcdec.c holds the implementation
+#endif
+#ifndef NVN_BC7ASTC_BLOCK_ONLY   // android/bcconv.c takes the block encoder alone, with a faster way to the end colours
 #include <dispatch/dispatch.h>
+#define NVN_BC7ASTC_FIT(px, wt, nw, e0, e1, idx) fit_line(px, 3, wt, nw, e0, e1, idx)
+#endif
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,8 +79,7 @@ static long fit_line(const int px[16][4], int nc, const int *wt, int nw, int *e0
     return err;
 }
 
-static void enc_block(const uint8_t *bc7, uint32_t out[4]) {
-    uint8_t rgba[64]; bcdec_bc7(bc7, rgba, 16);
+static void enc_rgba(const uint8_t *rgba, uint32_t out[4]) {
     int px[16][4];
     for (int i = 0; i < 16; i++) for (int c = 0; c < 4; c++) px[i][c] = rgba[i * 4 + c];
     out[0] = out[1] = out[2] = out[3] = 0;
@@ -91,7 +95,7 @@ static void enc_block(const uint8_t *bc7, uint32_t out[4]) {
     if (auni) {
         int opaque = px[0][3] == 255, nw = opaque ? 8 : 4, e0[4], e1[4], idx[16];
         const int *wt = opaque ? w8 : w4;
-        fit_line(px, 3, wt, nw, e0, e1, idx);
+        NVN_BC7ASTC_FIT(px, wt, nw, e0, e1, idx);
         e0[3] = e1[3] = px[0][3];
         if (e1[0] + e1[1] + e1[2] < e0[0] + e0[1] + e0[2]) {   // the decoder would blue-contract: swap the endpoints, invert the weights
             for (int c = 0; c < 4; c++) { int t = e0[c]; e0[c] = e1[c]; e1[c] = t; }
@@ -144,6 +148,8 @@ int nvn_bc7_astc_on(void) {
     if (v < 0) { const char *e = getenv("DM_NO_BC_BC7"); v = !(e && (!strcmp(e, "rgba8") || !strcmp(e, "0"))); }
     return v;
 }
+#ifndef NVN_BC7ASTC_BLOCK_ONLY
+static void enc_block(const uint8_t *bc7, uint32_t out[4]) { uint8_t rgba[64]; bcdec_bc7(bc7, rgba, 16); enc_rgba(rgba, out); }
 void nvn_bc7astc_block(const uint8_t *bc7, uint8_t *astc) { uint32_t o[4]; enc_block(bc7, o); memcpy(astc, o, 16); }
 void nvn_bc7astc(const uint8_t *src, size_t pitch, uint32_t w, uint32_t h, uint8_t *dst, size_t dpitch) {
     uint32_t bw = (w + 3) / 4, bh = (h + 3) / 4;
@@ -151,3 +157,4 @@ void nvn_bc7astc(const uint8_t *src, size_t pitch, uint32_t w, uint32_t h, uint8
     if ((size_t)bw * bh < 1024) { for (uint32_t by = 0; by < bh; by++) row(by); return; }
     dispatch_apply(bh, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), row);   // a 2048x2048 level is 262,144 blocks: spread its rows over the cores
 }
+#endif

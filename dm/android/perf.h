@@ -12,4 +12,5 @@ enum { DM_SIDE_READ, DM_SIDE_MAP, DM_SIDE_POOL, DM_SIDE_YIELD, DM_SIDE_N };   //
 void dm_side(int kind, uint64_t ns, uint64_t bytes);   // any thread
 void dm_side_frame(uint64_t f);                         // the game's thread that presents, at every present
 int dm_side_tell(uint64_t f, char *b, size_t n);        // any thread, some frames later; 0: not known
+void dm_gpu_count(uint64_t *ns, uint64_t *frames);   // any thread: how long the GPU was busy so far, and over how many frames
 void dm_perf_frame(uint64_t gpu_ns);   // the recording thread, at every present

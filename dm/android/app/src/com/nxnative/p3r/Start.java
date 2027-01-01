@@ -13,7 +13,13 @@ import java.io.File;
 
 /** The first screen: the player's .nup, what is still missing, a few settings, and Play. Its look is Screen's; a setting is kept as soon as it is chosen. */
 public class Start extends Activity {
-    private Screen ui; private boolean wide, busy, goOn, second, safe; private String error, doing = "", more = ""; private float done = -1; private int labels, scale, buttons, fps, level; private String driver = "";
+    // The setup and a download go on when Android makes this screen anew, or it is left with Back and opened again: they belong to the app, not to one screen (two setups at once would write into the same files)
+    private static boolean busy, setting; private static String error, doing = "", more = ""; private static float done = -1; private static Start now;
+    private static void main(Runnable r) { new android.os.Handler(android.os.Looper.getMainLooper()).post(r); }
+    /** At the start and end of such work, on the main thread: the screen that is there now shows it. */
+    private static void work(boolean on) { busy = on; Start s = now; if (s != null) s.awake(); }
+    private void awake() { if (busy) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
+    private Screen ui; private boolean wide, goOn, second, safe; private int labels, scale, buttons, fps, level; private String driver = "";
     private static final int[] SCALES = {0, 80, 101, 50, 60, 102, 133}; private static final String[] WORDS = {"Up to 756p", "Up to 864p", "Up to 1080p", "Up to 540p, coolest", "Up to 648p", "Always 1080p, about 30 fps in Tartarus", "Always 1440p, a test"};
     // ---- A newer version of the app (Update.java): looked for as the app opens, once for each time, and at a tap on its button; nothing is fetched or installed without a yes ----
     private Update.New found; private boolean looking, front, ready, asking;
@@ -33,9 +39,9 @@ public class Start extends Activity {
             .setPositiveButton("Update", (g, i) -> fetch(n)).setNegativeButton("Later", (g, i) -> p.edit().putString("later", n.version).apply()).setOnDismissListener(g -> asking = false).show();
     }
     private void fetch(Update.New n) {
-        if (busy) return; busy = true; error = null; getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); doing = "Downloading version " + n.version; more = "Saves and settings stay."; done = 0; show(); File f = Update.file(this);
-        new Thread(() -> { String e = null; try { Update.fetch(n, f, k -> runOnUiThread(() -> { done = k / 100f; show(); })); e = Update.check(this, f); if (e != null) f.delete(); } catch (Exception x) { e = "The update could not be downloaded: " + (x instanceof java.net.UnknownHostException ? "no connection" : x.getMessage()) + "."; } String bad = e;
-            runOnUiThread(() -> { busy = false; getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); error = bad; ready = bad == null; updates(); show(); if (ready && front) install(); }); }, "update").start();
+        if (busy) return; work(true); error = null; doing = "Downloading version " + n.version; more = "Saves and settings stay."; done = 0; show(); File f = Update.file(this); android.content.Context app = getApplicationContext();
+        new Thread(() -> { String e = null; try { Update.fetch(n, f, k -> main(() -> { done = k / 100f; if (now != null) now.show(); })); e = Update.check(app, f); if (e != null) f.delete(); } catch (Exception x) { e = "The update could not be downloaded: " + (x instanceof java.net.UnknownHostException ? "no connection" : x.getMessage()) + "."; } String bad = e;
+            main(() -> { work(false); error = bad; Start s = now; if (s == null) return; s.found = n; s.ready = bad == null; s.updates(); s.show(); if (s.ready && s.front) s.install(); }); }, "update").start();
     }
     private void install() {   // Android asks once more, and the first time for the leave to install at all
         try { Update.install(this, Update.file(this), e -> { error = e; show(); }); } catch (Exception e) { error = "The update could not be installed: " + e.getMessage(); ready = false; updates(); show(); }
@@ -74,11 +80,12 @@ public class Start extends Activity {
     private static int known(int s) { return s == 100 ? 101 : s == 67 ? 0 : s; }   // what an app from before 2026-12-23 saved: "full (1080p)" and "fast (720p)", both of which ran at 30 fps
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); SharedPreferences p = getSharedPreferences("p3r", 0); fps = RATES[at(RATES, p.getInt("fps", p.getBoolean("sixty", true) ? 60 : 30))]; scale = SCALES[at(SCALES, known(p.getInt("scale3", 0)))];   // "sixty", "light2": what an app from before 2026-12-25 saved
+        super.onCreate(b); now = this; awake(); SharedPreferences p = getSharedPreferences("p3r", 0); fps = RATES[at(RATES, p.getInt("fps", p.getBoolean("sixty", true) ? 60 : 30))]; scale = SCALES[at(SCALES, known(p.getInt("scale3", 0)))];   // "sixty", "light2": what an app from before 2026-12-25 saved
         level = p.getInt("effects", p.getBoolean("light2", true) ? 1 : 0); if (level < 0 || level >= LEVEL.length) level = 1; labels = p.getInt("pad", 0); if (labels < 0 || labels >= Labels.WORDS.length) labels = 0; buttons = Math.max(0, Math.min(2, p.getInt("buttons", 0)));
         second = p.getBoolean("second", true); safe = p.getBoolean("safe", false); driver = p.getString("driver", ""); if (!Drivers.list(this).contains(driver)) driver = "";
-        build(); if (b == null && p.getBoolean("look", true)) look(false);
+        build(); if (setting) tick(); if (b == null && p.getBoolean("look", true)) look(false);
     }
+    @Override protected void onDestroy() { if (now == this) now = null; super.onDestroy(); }
     private static boolean wide(Configuration c) { return c.screenWidthDp >= 600 && c.screenWidthDp > c.screenHeightDp; }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); build(); show(); }   // another screen of a foldable, a larger text: the manifest keeps Android from making this screen anew
     private void build() {
@@ -87,20 +94,24 @@ public class Start extends Activity {
         ui.play.setOnClickListener(x -> play()); ui.pick.setOnClickListener(x -> { if (goOn) start(null); else choose(); }); ui.update.setOnClickListener(x -> { if (ready) install(); else if (found != null) ask(); else look(true); });
         ui.rate.view.setOnClickListener(x -> list("Frame rate", RATE, at(RATES, fps), i -> fps = RATES[i]).show()); ui.picture.view.setOnClickListener(x -> list("Picture", WORDS, at(SCALES, scale), i -> scale = SCALES[i]).show()); ui.effects.view.setOnClickListener(x -> list("Effects", LEVEL, level, i -> level = i).show());
         ui.pad.view.setOnClickListener(x -> list("What the controller's buttons show", words(), labels, i -> { labels = i; if (i == Labels.SWITCH) learn(); }).show()); ui.touch.view.setOnClickListener(x -> list("Touch buttons", TOUCH, buttons, i -> buttons = i).show()); ui.second.view.setOnClickListener(x -> { second = !second; save(); settings(); });
-        ui.gpu.view.setOnClickListener(x -> drivers()); ui.safe.view.setOnClickListener(x -> { safe = !safe; save(); settings(); }); ui.auto.view.setOnClickListener(x -> { SharedPreferences p = getSharedPreferences("p3r", 0); p.edit().putBoolean("look", !p.getBoolean("look", true)).apply(); updates(); });
+        ui.gpu.view.setOnClickListener(x -> drivers()); ui.safe.view.setOnClickListener(x -> { safe = !safe; save(); settings(); }); ui.report.value.setText("Shares the last log and details of the device, with the app you choose"); ui.report.view.setOnClickListener(x -> share()); ui.auto.view.setOnClickListener(x -> { SharedPreferences p = getSharedPreferences("p3r", 0); p.edit().putBoolean("look", !p.getBoolean("look", true)).apply(); updates(); });
         settings(); updates();
     }
-    private void play() { save(); startActivity(new Intent(this, Game.class).putExtra("scale", scale).putExtra("buttons", buttons).putExtra("effects", level).putExtra("fps", fps).putExtra("pad", labels).putExtra("second", second).putExtra("driver", driver).putExtra("safe", safe)); }
+    private String last, lacks = "";
+    /** What is wrong with this device or was with the last game, looked up off the main thread: a driver may take its time. */
+    private void look() { new Thread(() -> { String l = Report.last(getApplicationContext()), g = Report.lacks(Setup.graphics()); runOnUiThread(() -> { last = l; lacks = driver.isEmpty() && !g.isEmpty() ? "\n\n" + g : ""; show(); }); }, "look").start(); }
+    private void share() { new Thread(() -> { String t = Report.text(getApplicationContext(), driver, safe); runOnUiThread(() -> { try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "P3R for Android: a problem").putExtra(Intent.EXTRA_TEXT, t), "Report a problem")); } catch (Exception e) { error = "The report could not be shared: " + e.getMessage(); show(); } }); }, "report").start(); }
+    private void play() { save(); last = null; error = null; Report.seen(this); startActivity(new Intent(this, Game.class).putExtra("scale", scale).putExtra("buttons", buttons).putExtra("effects", level).putExtra("fps", fps).putExtra("pad", labels).putExtra("second", second).putExtra("driver", driver).putExtra("safe", safe)); }
 
-    @Override protected void onResume() { super.onResume(); front = true; settings(); show(); }
+    @Override protected void onResume() { super.onResume(); front = true; settings(); show(); look(); }
     @Override protected void onPause() { front = false; super.onPause(); }
     private void show() {
         if (busy) { ui.state(Screen.BUSY, doing, more, done); buttons(false, false, ""); return; }
         File dir = getExternalFilesDir(null); if (dir == null) { ui.state(Screen.WRONG, "No storage", "The app's storage is not available.", -1); buttons(false, false, ""); return; }
-        new File(dir, "mod").mkdirs(); new File(dir, "gpu").mkdirs(); boolean whole = new File(dir, "RomFS.img").isFile() || Setup.readable(this), can = whole && Setup.current(this, dir) && missing(dir).isEmpty(), art = Setup.artMade(dir) || !Setup.two(this); goOn = whole && !(can && art);
+        new File(dir, "mod").mkdirs(); new File(dir, "gpu").mkdirs(); boolean whole = Setup.image(dir) || Setup.readable(this), can = Setup.data(this, dir) && Setup.current(this, dir) && missing(dir).isEmpty(), art = Setup.artMade(dir) || !Setup.two(this); goOn = whole && !(can && art);
         if (error != null) ui.state(Screen.WRONG, "That did not work", error, -1);
-        else if (!whole) ui.state(Screen.NEEDS, Setup.nup(this) == null ? "Choose your game" : "The game file is gone", Setup.nup(this) == null ? "Your own .nup dump of the Switch 2 version with update 262144. It is read where it is, so keep it on the device." : "Your .nup is no longer where it was. Choose it again.", -1);
-        else if (!can) ui.state(Screen.NEEDS, "Setup is not finished", "It goes on where it stopped.", -1); else ui.state(Screen.READY, "Ready to play", art ? "" : "The second screen is not set up yet.", -1);
+        else if (!whole) ui.state(Screen.NEEDS, Setup.nup(this) == null ? "Choose your game" : "The game file is gone", Setup.nup(this) == null ? "Your own .nup dump of the Switch 2 version with update 262144. Keep it on the device: it is read where it is. A compressed one is unpacked first, which takes about 23 GB more." + lacks : "Your .nup is no longer where it was. Choose it again.", -1);
+        else if (!can) ui.state(Screen.NEEDS, "Setup is not finished", "It goes on where it stopped.", -1); else if (last != null) ui.state(Screen.WRONG, "The game stopped last time", last, -1); else ui.state(Screen.READY, "Ready to play", (art ? "" : "The second screen is not set up yet.") + lacks, -1);
         buttons(can, true, goOn ? "Finish setting up" : whole ? "Choose another game file" : "Choose game file");
     }
     /** Play only once it works; until then the other large button is the one to press. */
@@ -116,11 +127,13 @@ public class Start extends Activity {
         start(i.getData());
     }
     private void start(android.net.Uri u) {
-        if (busy) return; busy = true; error = null; getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); File dir = getExternalFilesDir(null); doing = "Setting up"; more = ""; done = 0; show(); tick();
-        new Thread(() -> { String e = dir == null ? "The app's storage is not available." : Setup.run(getApplicationContext(), u, dir); runOnUiThread(() -> { busy = false; getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); error = e; show(); }); }, "setup").start();
+        if (busy) return; work(true); setting = true; error = null; File dir = getExternalFilesDir(null); android.content.Context app = getApplicationContext(); doing = "Setting up"; more = ""; done = 0; show(); tick();
+        new Thread(() -> { String e = dir == null ? "The app's storage is not available." : Setup.run(app, u, dir); main(() -> { setting = false; work(false); error = e; if (now != null) now.show(); }); }, "setup").start();
     }
     private void tick() {
-        if (!busy) return; int s = Setup.shadersDone(); doing = s < 0 ? "Setting up: the game code" : Setup.art ? "Setting up: the second screen" : "Setting up: the shaders"; done = s < 0 ? Setup.percent() / 100f : s / 1000f;
+        if (!setting || isDestroyed()) return;
+        if (Setup.unpacking) { doing = "Unpacking the game"; done = Setup.unpacked() / 1000f; more = String.format(java.util.Locale.ROOT, "%.1f%%", done * 100) + ". Your .nup is compressed, so this is done once. Leave the app open."; show(); ui.root.postDelayed(this::tick, 200); return; }
+        int s = Setup.shadersDone(); doing = s < 0 ? "Setting up: the game code" : Setup.art ? "Setting up: the second screen" : "Setting up: the shaders"; done = s < 0 ? Setup.percent() / 100f : s / 1000f;
         more = String.format(java.util.Locale.ROOT, "%.1f%%", done * 100) + (s < 0 || Setup.art ? "" : ". This takes a while the first time. Leave the app open."); show(); ui.root.postDelayed(this::tick, 200);
     }
     /** What the app still lacks, the game data aside: the player's .nup or a RomFS.img made on a PC gives that. */

@@ -49,8 +49,9 @@ static const nup_file *nup_child(const nup *n, uint32_t dir, const char *name) {
 }
 typedef struct { const char *name; uint32_t nlen, slot; } nup_kid;
 static int nup_by_name(const void *a, const void *b) { const nup_kid *x = a, *y = b; int c = memcmp(x->name, y->name, x->nlen < y->nlen ? x->nlen : y->nlen); return c ? c : (x->nlen > y->nlen) - (x->nlen < y->nlen); }
-// The tree under a folder as an image's entries: breadth-first, each folder's children together and sorted by name. ENOTSUP: a file there is compressed
-static int nup_index(const nup *n, uint32_t root, romfs_img *m) {
+// The tree under a folder as an image's entries: breadth-first, each folder's children together and sorted by name. ENOTSUP: a file there is compressed.
+// of (room for ndir + nfile + 1): each entry's file in the container instead, compressed ones too; their places are then not to be read from
+static int nup_tree(const nup *n, uint32_t root, romfs_img *m, uint32_t *of) {
     uint64_t cap = (uint64_t)n->ndir + n->nfile + 1, cnt = 1; img_ent *e = calloc(cap, sizeof *e); uint32_t *at = malloc(cap * 4); char *pool = malloc(n->npool + 1); nup_kid *k = malloc((n->nslot + 1) * sizeof *k); int err = ENOMEM;
     if (!e || !at || !pool || !k) goto bad;
     memcpy(pool, n->pool, n->npool); at[0] = root;
@@ -66,7 +67,7 @@ static int nup_index(const nup *n, uint32_t root, romfs_img *m) {
         for (uint32_t j = 0; j < c; j++, cnt++) {
             if (j && !nup_by_name(&k[j - 1], &k[j])) goto bad;
             img_ent *x = &e[cnt]; x->name = (uint32_t)(k[j].name - pool); x->nlen = (uint16_t)k[j].nlen; at[cnt] = k[j].slot;
-            if (k[j].slot >= n->ndir) { const nup_file *f = &n->file[k[j].slot - n->ndir]; if (f->codec) { err = ENOTSUP; goto bad; } x->type = 1; x->a = f->size ? f->off : 0; x->b = f->size; }
+            if (k[j].slot >= n->ndir) { const nup_file *f = &n->file[k[j].slot - n->ndir]; if (of) of[cnt] = k[j].slot - n->ndir; else if (f->codec) { err = ENOTSUP; goto bad; } x->type = 1; x->a = f->size ? f->off : 0; x->b = f->size; }
         }
     }
     free(at); free(k); m->n = cnt; m->e = realloc(e, cnt * sizeof *e + n->npool + 1); if (!m->e) { free(e); free(pool); errno = ENOMEM; return 0; }
@@ -74,3 +75,4 @@ static int nup_index(const nup *n, uint32_t root, romfs_img *m) {
 bad:
     free(e); free(at); free(pool); free(k); errno = err; return 0;
 }
+static int nup_index(const nup *n, uint32_t root, romfs_img *m) { return nup_tree(n, root, m, NULL); }

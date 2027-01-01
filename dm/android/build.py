@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent; DM = HERE.parent; OUT = Path(os.environ.
 NDK = Path(os.environ['NDK']) / 'toolchains/llvm/prebuilt/windows-x86_64/bin'
 CC = [str(NDK / 'clang.exe'), '--target=aarch64-linux-android30']
 INC = [f'-I{HERE / "compat"}', f'-I{DM / "host"}', f'-I{DM / "gfx/nvn/include"}', f'-I{HERE / "gen"}', f'-I{DM / "third_party/vulkan-headers/include"}', f'-I{DM / "third_party/libvpx"}', f'-I{DM / "third_party/dav1d/include"}', f'-I{DM / "third_party/opus/include"}', f'-I{DM / "third_party/stb_vorbis"}']
-FLAGS = ['-O2', '-g', '-fPIC', '-fblocks', '-march=armv8.2-a+lse', '-ffixed-x18', '-fno-omit-frame-pointer', '-Wall', '-Wno-unused-function', '-Wno-unknown-pragmas', '-Wno-deprecated-declarations', '-Werror=implicit-function-declaration', '-include', str(HERE / 'compat/apple_compat.h')]
+FLAGS = [f'-ffile-prefix-map={DM.parent}{os.sep}=', '-O2', '-g', '-fPIC', '-fblocks', '-march=armv8.2-a+lse', '-ffixed-x18', '-fno-omit-frame-pointer', '-Wall', '-Wno-unused-function', '-Wno-unknown-pragmas', '-Wno-deprecated-declarations', '-Werror=implicit-function-declaration', '-include', str(HERE / 'compat/apple_compat.h')]
 # Left out of the host for now, with what stands in for each in stubs_android.c: Apple frameworks with no counterpart yet
 SKIP = set((HERE / 'skip.txt').read_text().split()) if (HERE / 'skip.txt').exists() else set()
 
@@ -60,7 +60,7 @@ def lib_objects(j):
     def one(a):
         lib, c = a; o = OUT / 'obj' / lib / (c.relative_to(TP / lib).as_posix().replace('/', '_') + '.o')
         if o.exists() and o.stat().st_mtime >= c.stat().st_mtime: return o, ''
-        r = subprocess.run(CC + ['-O2', '-fPIC', '-w', *LIBS[lib], '-c', str(c), '-o', str(o)], capture_output=True, encoding='utf-8', errors='replace'); return o, f'{c.name}: {r.stderr[:600]}' if r.returncode else ''
+        r = subprocess.run(CC + [FLAGS[0], '-O2', '-fPIC', '-w', *LIBS[lib], '-c', str(c), '-o', str(o)], capture_output=True, encoding='utf-8', errors='replace'); return o, f'{c.name}: {r.stderr[:600]}' if r.returncode else ''
     work = [(l, c) for l in LIBS for c in sorted((TP / l).rglob('*.c'))]
     for l in LIBS: (OUT / 'obj' / l).mkdir(parents=True, exist_ok=True)
     with cf.ThreadPoolExecutor(j) as ex:
